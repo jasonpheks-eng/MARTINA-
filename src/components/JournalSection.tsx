@@ -314,7 +314,6 @@ export function JournalSection({
 }: JournalSectionProps) {
   const [activeCategory, setActiveCategory] = useState<string>('All');
   const [readProgress, setReadProgress] = useState(0);
-  const [readerScrollY, setReaderScrollY] = useState(0);
   const [copiedArticleId, setCopiedArticleId] = useState<number | null>(null);
   const [sectionInView, setSectionInView] = useState(false);
   const [railScrollPct, setRailScrollPct] = useState(0);
@@ -325,10 +324,24 @@ export function JournalSection({
 
   const sectionRef = useRef<HTMLElement | null>(null);
   const railRef = useRef<HTMLDivElement | null>(null);
-  const dragStateRef = useRef<{ active: boolean; startX: number; scrollLeft: number; moved: boolean }>({
+  const railRafRef = useRef<number | null>(null);
+  const readerScrollRafRef = useRef<number | null>(null);
+  const readerHeroRef = useRef<HTMLDivElement | null>(null);
+  const dragStateRef = useRef<{
+    active: boolean;
+    startX: number;
+    scrollLeft: number;
+    lastX: number;
+    lastTime: number;
+    velocity: number;
+    moved: boolean;
+  }>({
     active: false,
     startX: 0,
     scrollLeft: 0,
+    lastX: 0,
+    lastTime: 0,
+    velocity: 0,
     moved: false,
   });
   const readerScrollRef = useRef<HTMLDivElement | null>(null);
@@ -414,51 +427,53 @@ export function JournalSection({
   }, [activeCategory, railPosts.length]);
 
   const handleRailScroll = () => {
-    const el = railRef.current;
-    if (!el) return;
-    const maxScroll = el.scrollWidth - el.clientWidth;
-    if (maxScroll <= 0) {
-      setRailScrollPct(0);
-      setActiveSlideIdx(0);
-      return;
-    }
-    const pct = Math.max(0, Math.min(100, (el.scrollLeft / maxScroll) * 100));
-    setRailScrollPct(pct);
-
-    if (el.scrollLeft + el.clientWidth >= el.scrollWidth - 4) {
-      setActiveSlideIdx(Math.max(0, railPosts.length - 1));
-      return;
-    }
-
-    const paddingLeft = parseFloat(window.getComputedStyle(el).paddingLeft || '0') || 0;
-    const railLeft = el.getBoundingClientRect().left + paddingLeft;
-    let closestIdx = 0;
-    let minDistance = Number.POSITIVE_INFINITY;
-    Array.from(el.children).forEach((child, idx) => {
-      const dist = Math.abs((child as HTMLElement).getBoundingClientRect().left - railLeft);
-      if (dist < minDistance) {
-        minDistance = dist;
-        closestIdx = idx;
+    if (railRafRef.current !== null) return;
+    railRafRef.current = window.requestAnimationFrame(() => {
+      railRafRef.current = null;
+      const el = railRef.current;
+      if (!el) return;
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      if (maxScroll <= 0) {
+        setRailScrollPct((prev) => (prev === 0 ? prev : 0));
+        setActiveSlideIdx((prev) => (prev === 0 ? prev : 0));
+        return;
       }
+      const pct = Math.round(Math.max(0, Math.min(100, (el.scrollLeft / maxScroll) * 100)));
+      setRailScrollPct((prev) => (prev === pct ? prev : pct));
+
+      if (el.scrollLeft + el.clientWidth >= el.scrollWidth - 4) {
+        const lastIdx = Math.max(0, railPosts.length - 1);
+        setActiveSlideIdx((prev) => (prev === lastIdx ? prev : lastIdx));
+        return;
+      }
+
+      const firstChild = el.children[0] as HTMLElement | undefined;
+      const baseOffset = firstChild ? firstChild.offsetLeft : 0;
+      const targetLeft = el.scrollLeft + baseOffset;
+      let closestIdx = 0;
+      let minDistance = Number.POSITIVE_INFINITY;
+      for (let idx = 0; idx < el.children.length; idx++) {
+        const child = el.children[idx] as HTMLElement;
+        const dist = Math.abs(child.offsetLeft - targetLeft);
+        if (dist < minDistance) {
+          minDistance = dist;
+          closestIdx = idx;
+        }
+      }
+      setActiveSlideIdx((prev) => (prev === closestIdx ? prev : closestIdx));
     });
-    setActiveSlideIdx(closestIdx);
   };
 
   const scrollToSlide = (targetIdx: number) => {
     const el = railRef.current;
     if (!el) return;
     const clampedIdx = Math.max(0, Math.min(railPosts.length - 1, targetIdx));
+    const firstChild = el.children[0] as HTMLElement | undefined;
     const child = el.children[clampedIdx] as HTMLElement | undefined;
     if (child) {
-      const paddingLeft = parseFloat(window.getComputedStyle(el).paddingLeft || '0') || 0;
-      const targetLeft =
-        clampedIdx === 0
-          ? 0
-          : child.getBoundingClientRect().left -
-            el.getBoundingClientRect().left +
-            el.scrollLeft -
-            paddingLeft;
-      el.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+      const baseOffset = firstChild ? firstChild.offsetLeft : 0;
+      const targetLeft = clampedIdx === 0 ? 0 : Math.max(0, child.offsetLeft - baseOffset);
+      el.scrollTo({ left: targetLeft, behavior: 'smooth' });
       setActiveSlideIdx(clampedIdx);
     }
   };
@@ -477,10 +492,14 @@ export function JournalSection({
 
   const handleRailMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.button !== 0 || !railRef.current) return;
+    const now = performance.now();
     dragStateRef.current = {
       active: true,
       startX: e.pageX - railRef.current.offsetLeft,
       scrollLeft: railRef.current.scrollLeft,
+      lastX: e.pageX,
+      lastTime: now,
+      velocity: 0,
       moved: false,
     };
     setIsDraggingRail(true);
@@ -489,6 +508,13 @@ export function JournalSection({
   useEffect(() => {
     const handleWindowMouseMove = (e: MouseEvent) => {
       if (!dragStateRef.current.active || !railRef.current) return;
+      const now = performance.now();
+      const dt = Math.max(8, now - dragStateRef.current.lastTime);
+      const dx = e.pageX - dragStateRef.current.lastX;
+      dragStateRef.current.velocity = dx / dt;
+      dragStateRef.current.lastX = e.pageX;
+      dragStateRef.current.lastTime = now;
+
       const x = e.pageX - railRef.current.offsetLeft;
       const delta = x - dragStateRef.current.startX;
       if (Math.abs(delta) > 6) {
@@ -499,8 +525,13 @@ export function JournalSection({
 
     const handleWindowMouseUp = () => {
       if (!dragStateRef.current.active) return;
+      const { velocity, moved } = dragStateRef.current;
       dragStateRef.current.active = false;
       setIsDraggingRail(false);
+      if (moved && railRef.current && Math.abs(velocity) > 0.15) {
+        const momentumDistance = Math.max(-420, Math.min(420, -velocity * 240));
+        railRef.current.scrollBy({ left: momentumDistance, behavior: 'smooth' });
+      }
       window.setTimeout(() => {
         dragStateRef.current.moved = false;
       }, 60);
@@ -511,14 +542,19 @@ export function JournalSection({
     return () => {
       window.removeEventListener('mousemove', handleWindowMouseMove);
       window.removeEventListener('mouseup', handleWindowMouseUp);
+      if (railRafRef.current !== null) {
+        window.cancelAnimationFrame(railRafRef.current);
+      }
     };
   }, []);
 
   useEffect(() => {
     if (!selectedPost) return;
     setReadProgress(0);
-    setReaderScrollY(0);
     setActiveReaderGalleryIdx(0);
+    if (readerHeroRef.current) {
+      readerHeroRef.current.style.transform = '';
+    }
     if (readerScrollRef.current) {
       readerScrollRef.current.scrollTop = 0;
     }
@@ -528,19 +564,34 @@ export function JournalSection({
       }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      if (readerScrollRafRef.current !== null) {
+        window.cancelAnimationFrame(readerScrollRafRef.current);
+        readerScrollRafRef.current = null;
+      }
+    };
   }, [selectedPost, onSelectPost]);
 
   const handleReaderScroll = () => {
-    const el = readerScrollRef.current;
-    if (!el) return;
-    setReaderScrollY(el.scrollTop);
-    const maxScroll = el.scrollHeight - el.clientHeight;
-    if (maxScroll <= 0) {
-      setReadProgress(100);
-      return;
-    }
-    setReadProgress(Math.min(100, Math.round((el.scrollTop / maxScroll) * 100)));
+    if (readerScrollRafRef.current !== null) return;
+    readerScrollRafRef.current = window.requestAnimationFrame(() => {
+      readerScrollRafRef.current = null;
+      const el = readerScrollRef.current;
+      if (!el) return;
+      if (readerHeroRef.current) {
+        const parallax = Math.min(44, Math.round(el.scrollTop * 0.2));
+        readerHeroRef.current.style.transform =
+          parallax > 0 ? `translate3d(0, ${parallax}px, 0) scale(1.06)` : '';
+      }
+      const maxScroll = el.scrollHeight - el.clientHeight;
+      if (maxScroll <= 0) {
+        setReadProgress((prev) => (prev === 100 ? prev : 100));
+        return;
+      }
+      const nextPct = Math.min(100, Math.round((el.scrollTop / maxScroll) * 100));
+      setReadProgress((prev) => (prev === nextPct ? prev : nextPct));
+    });
   };
 
   const handleCopyShareLink = async (post: BlogPost) => {
@@ -702,20 +753,8 @@ export function JournalSection({
                 onScroll={handleRailScroll}
                 onMouseDown={handleRailMouseDown}
                 onDragStart={(e) => e.preventDefault()}
-                onWheel={(e) => {
-                  if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && railRef.current) {
-                    const el = railRef.current;
-                    const atStart = el.scrollLeft <= 0 && e.deltaY < 0;
-                    const atEnd =
-                      el.scrollLeft + el.clientWidth >= el.scrollWidth - 2 && e.deltaY > 0;
-                    if (!atStart && !atEnd) {
-                      el.scrollLeft += e.deltaY;
-                      e.preventDefault();
-                    }
-                  }
-                }}
-                className={`-mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:scroll-px-0 flex overflow-x-auto gap-4 sm:gap-6 lg:gap-7 pb-4 scrollbar-none snap-x snap-mandatory touch-pan-x overscroll-x-contain select-none ${
-                  isDraggingRail ? 'cursor-grabbing snap-none' : 'cursor-grab'
+                className={`-mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:scroll-px-0 flex overflow-x-auto gap-4 sm:gap-6 lg:gap-7 pb-4 scrollbar-none touch-pan-x overscroll-x-contain overscroll-y-auto select-none ${
+                  isDraggingRail ? 'cursor-grabbing snap-none' : 'cursor-grab snap-x snap-proximity'
                 }`}
                 style={{
                   scrollbarWidth: 'none',
@@ -745,7 +784,7 @@ export function JournalSection({
                         if (dragStateRef.current.moved) return;
                         onSelectPost(post);
                       }}
-                      className={`group shrink-0 snap-start flex flex-col justify-between rounded-none border overflow-hidden p-4 sm:p-7 transition-all duration-700 ease-out shadow-2xl hover:-translate-y-1 hover:border-[#ebd2d8]/45 cursor-pointer w-[82vw] sm:w-[400px] lg:w-[445px] ${
+                      className={`group shrink-0 snap-start flex flex-col justify-between rounded-none border overflow-hidden p-4 sm:p-7 transition-[transform,opacity,border-color] duration-500 ease-out shadow-2xl hover:-translate-y-1 hover:border-[#ebd2d8]/45 cursor-pointer w-[82vw] sm:w-[400px] lg:w-[445px] ${
                         sectionInView
                           ? 'opacity-100 translate-y-0'
                           : 'opacity-0 translate-y-8'
@@ -928,7 +967,6 @@ export function JournalSection({
           activeReaderGalleryIdx,
           Math.max(0, readerPhotos.length - 1)
         );
-        const readerParallax = Math.min(48, Math.round(readerScrollY * 0.22));
 
         const scrollGalleryPhoto = (dir: -1 | 1) => {
           const nextIdx = (safeGalleryIdx + dir + readerPhotos.length) % readerPhotos.length;
@@ -948,11 +986,12 @@ export function JournalSection({
               ref={readerScrollRef}
               onScroll={handleReaderScroll}
               onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-3xl max-h-[92dvh] overflow-y-auto rounded-none sm:rounded-2xl shadow-2xl border"
+              className="relative w-full max-w-3xl max-h-[92dvh] overflow-y-auto overscroll-contain rounded-none sm:rounded-2xl shadow-2xl border"
               style={{
                 backgroundColor: themeColors.wine,
                 color: themeColors.cream,
                 borderColor: `${themeColors.cream}20`,
+                WebkitOverflowScrolling: 'touch',
               }}
             >
               {/* Sticky Reading Progress & Top Action Bar */}
@@ -1031,14 +1070,15 @@ export function JournalSection({
                   className="relative h-60 sm:h-88 w-full bg-black overflow-hidden border-b"
                   style={{ borderColor: `${themeColors.cream}15` }}
                 >
-                  <ArticleCoverImage
-                    src={readerPhotos[safeGalleryIdx] || selectedPost.image}
-                    alt={selectedPost.title}
-                    themeColors={themeColors}
-                    imageStyle={selectedPost.imageStyle}
-                    parallaxY={readerParallax}
-                    className="w-full h-full object-[center_22%]"
-                  />
+                  <div ref={readerHeroRef} className="w-full h-full will-change-transform">
+                    <ArticleCoverImage
+                      src={readerPhotos[safeGalleryIdx] || selectedPost.image}
+                      alt={selectedPost.title}
+                      themeColors={themeColors}
+                      imageStyle={selectedPost.imageStyle}
+                      className="w-full h-full object-[center_22%]"
+                    />
+                  </div>
                   <div
                     className="absolute inset-0 pointer-events-none"
                     style={{
@@ -1128,7 +1168,7 @@ export function JournalSection({
 
                     <div
                       ref={readerGalleryRailRef}
-                      className="flex overflow-x-auto gap-3 pb-1 scrollbar-none snap-x snap-mandatory smooth-scroll-x"
+                      className="flex overflow-x-auto gap-3 pb-1 scrollbar-none snap-x snap-proximity smooth-scroll-x"
                       style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
                     >
                       {readerPhotos.map((imgUrl, pIdx) => {

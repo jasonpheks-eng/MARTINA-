@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import workoutBlogImg from './assets/images/workout_reformer_blog_1795354781369.jpg';
 import peaceBlogImg from './assets/images/peace_breath_blog_1795354780936.jpg';
 import loveBlogImg from './assets/images/love_connection_blog_1795354781077.jpg';
@@ -506,7 +507,7 @@ Between afternoon sessions, a char-toasted wrap packed with crispy spiced chicke
       id: 8,
       title: 'ULTRA Classic Solid Tongue Scraper',
       price: 24000,
-      image: '/assets/aistudio/ultra_scraper_solid.png',
+      image: '/assets/aistudio/image_6d43b2f9.png',
       additionalImages: [],
       category: 'Oral Wellness',
       description:
@@ -573,9 +574,14 @@ export function migrateUltraProducts(products: UltraProduct[] | undefined | null
       p.title === 'ULTRA Stainless Tongue Scraper' && p.id === 7
         ? DEFAULT_STUDIO_FORMAT.ultraProducts[0].title
         : p.title;
+    const nextImage =
+      p.id === 8 && (!p.image?.trim() || p.image === '/assets/aistudio/ultra_scraper_solid.png')
+        ? '/assets/aistudio/image_6d43b2f9.png'
+        : p.image;
     return {
       ...p,
       title: nextTitle,
+      image: nextImage,
       price: normalizedPrice,
       additionalImages: cleanExtras,
     };
@@ -777,6 +783,59 @@ export function getImageStyleProps(
     s.rounded === 'full' ? 'rounded-full' : s.rounded === 'md' ? 'rounded-xl' : '';
 
   return { imgStyle, containerBg, fitClass, roundedClass };
+}
+
+export function hexToRgba(hex: string | undefined, alpha: number, fallbackHex = '#3d111e'): string {
+  const clean = (hex || fallbackHex).trim().replace(/^#/, '');
+  const normalized =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => `${c}${c}`)
+          .join('')
+      : clean.length === 6
+      ? clean
+      : fallbackHex.replace(/^#/, '');
+
+  const r = parseInt(normalized.slice(0, 2), 16);
+  const g = parseInt(normalized.slice(2, 4), 16);
+  const b = parseInt(normalized.slice(4, 6), 16);
+
+  if ([r, g, b].some((v) => Number.isNaN(v))) {
+    return `rgba(61, 17, 30, ${alpha})`;
+  }
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+export function getThemeGlassStyle(
+  themeColors: ThemeColors,
+  options?: { darkness?: 'medium' | 'deep' }
+): CSSProperties {
+  const isDeep = options?.darkness === 'deep';
+  const topHighlight = hexToRgba(themeColors.blush, isDeep ? 0.14 : 0.22, '#ebd2d8');
+  const midCard = hexToRgba(themeColors.cardBg, isDeep ? 0.72 : 0.56, '#52192b');
+  const deepWine = hexToRgba(themeColors.wine, isDeep ? 0.86 : 0.74, '#3d111e');
+  const borderTint = hexToRgba(themeColors.blush, isDeep ? 0.28 : 0.36, '#ebd2d8');
+  const glowTint = hexToRgba(themeColors.blush, 0.16, '#ebd2d8');
+
+  return {
+    backgroundImage: [
+      `linear-gradient(125deg, rgba(255, 255, 255, ${isDeep ? 0.16 : 0.24}) 0%, ${topHighlight} 18%, rgba(255, 255, 255, 0.03) 44%, transparent 64%)`,
+      `linear-gradient(155deg, ${midCard} 0%, ${deepWine} 62%, ${hexToRgba(themeColors.wine, isDeep ? 0.92 : 0.82)} 100%)`,
+    ].join(', '),
+    backgroundColor: hexToRgba(themeColors.wine, isDeep ? 0.78 : 0.62),
+    color: themeColors.cream,
+    borderColor: borderTint,
+    backdropFilter: 'blur(28px) saturate(165%) contrast(104%)',
+    WebkitBackdropFilter: 'blur(28px) saturate(165%) contrast(104%)',
+    boxShadow: [
+      '0 30px 80px -12px rgba(0, 0, 0, 0.68)',
+      `0 0 36px -8px ${glowTint}`,
+      'inset 0 1.5px 1px rgba(255, 255, 255, 0.42)',
+      'inset 1px 0 1px rgba(255, 255, 255, 0.16)',
+      'inset 0 -1px 1px rgba(0, 0, 0, 0.35)',
+    ].join(', '),
+  };
 }
 
 export function formatUltraPrice(price: number): string {

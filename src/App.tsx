@@ -78,6 +78,8 @@ import {
   formatUltraPrice,
   generateStudioFormatCode,
   getImageStyleProps,
+  getThemeGlassStyle,
+  hexToRgba,
   migrateHeroConfig,
   migrateLegacyBlogPosts,
   migrateLegacyGalleryItems,
@@ -219,62 +221,76 @@ export default function App() {
 
   // Ultra Collection Horizontal Rail State & Handlers
   const ultraRailRef = useRef<HTMLDivElement | null>(null);
+  const ultraRailRafRef = useRef<number | null>(null);
   const [ultraRailScrollPct, setUltraRailScrollPct] = useState(0);
   const [activeUltraSlideIdx, setActiveUltraSlideIdx] = useState(0);
   const [isDraggingUltraRail, setIsDraggingUltraRail] = useState(false);
-  const ultraDragStateRef = useRef<{ active: boolean; startX: number; scrollLeft: number; moved: boolean }>({
+  const ultraDragStateRef = useRef<{
+    active: boolean;
+    startX: number;
+    scrollLeft: number;
+    lastX: number;
+    lastTime: number;
+    velocity: number;
+    moved: boolean;
+  }>({
     active: false,
     startX: 0,
     scrollLeft: 0,
+    lastX: 0,
+    lastTime: 0,
+    velocity: 0,
     moved: false,
   });
 
   const handleUltraRailScroll = () => {
-    const el = ultraRailRef.current;
-    if (!el) return;
-    const maxScroll = el.scrollWidth - el.clientWidth;
-    if (maxScroll <= 0) {
-      setUltraRailScrollPct(0);
-      setActiveUltraSlideIdx(0);
-      return;
-    }
-    const pct = Math.max(0, Math.min(100, (el.scrollLeft / maxScroll) * 100));
-    setUltraRailScrollPct(pct);
-
-    if (el.scrollLeft + el.clientWidth >= el.scrollWidth - 4) {
-      setActiveUltraSlideIdx(Math.max(0, ultraProducts.length - 1));
-      return;
-    }
-
-    const paddingLeft = parseFloat(window.getComputedStyle(el).paddingLeft || '0') || 0;
-    const railLeft = el.getBoundingClientRect().left + paddingLeft;
-    let closestIdx = 0;
-    let minDistance = Number.POSITIVE_INFINITY;
-    Array.from(el.children).forEach((child, idx) => {
-      const dist = Math.abs((child as HTMLElement).getBoundingClientRect().left - railLeft);
-      if (dist < minDistance) {
-        minDistance = dist;
-        closestIdx = idx;
+    if (ultraRailRafRef.current !== null) return;
+    ultraRailRafRef.current = window.requestAnimationFrame(() => {
+      ultraRailRafRef.current = null;
+      const el = ultraRailRef.current;
+      if (!el) return;
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      if (maxScroll <= 0) {
+        setUltraRailScrollPct((prev) => (prev === 0 ? prev : 0));
+        setActiveUltraSlideIdx((prev) => (prev === 0 ? prev : 0));
+        return;
       }
+      const pct = Math.round(Math.max(0, Math.min(100, (el.scrollLeft / maxScroll) * 100)));
+      setUltraRailScrollPct((prev) => (prev === pct ? prev : pct));
+
+      if (el.scrollLeft + el.clientWidth >= el.scrollWidth - 4) {
+        const lastIdx = Math.max(0, ultraProducts.length - 1);
+        setActiveUltraSlideIdx((prev) => (prev === lastIdx ? prev : lastIdx));
+        return;
+      }
+
+      const firstChild = el.children[0] as HTMLElement | undefined;
+      const baseOffset = firstChild ? firstChild.offsetLeft : 0;
+      const targetLeft = el.scrollLeft + baseOffset;
+      let closestIdx = 0;
+      let minDistance = Number.POSITIVE_INFINITY;
+      for (let idx = 0; idx < el.children.length; idx++) {
+        const child = el.children[idx] as HTMLElement;
+        const dist = Math.abs(child.offsetLeft - targetLeft);
+        if (dist < minDistance) {
+          minDistance = dist;
+          closestIdx = idx;
+        }
+      }
+      setActiveUltraSlideIdx((prev) => (prev === closestIdx ? prev : closestIdx));
     });
-    setActiveUltraSlideIdx(closestIdx);
   };
 
   const scrollToUltraSlide = (targetIdx: number) => {
     const el = ultraRailRef.current;
     if (!el) return;
     const clampedIdx = Math.max(0, Math.min(ultraProducts.length - 1, targetIdx));
+    const firstChild = el.children[0] as HTMLElement | undefined;
     const child = el.children[clampedIdx] as HTMLElement | undefined;
     if (child) {
-      const paddingLeft = parseFloat(window.getComputedStyle(el).paddingLeft || '0') || 0;
-      const targetLeft =
-        clampedIdx === 0
-          ? 0
-          : child.getBoundingClientRect().left -
-            el.getBoundingClientRect().left +
-            el.scrollLeft -
-            paddingLeft;
-      el.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+      const baseOffset = firstChild ? firstChild.offsetLeft : 0;
+      const targetLeft = clampedIdx === 0 ? 0 : Math.max(0, child.offsetLeft - baseOffset);
+      el.scrollTo({ left: targetLeft, behavior: 'smooth' });
       setActiveUltraSlideIdx(clampedIdx);
     }
   };
@@ -293,10 +309,14 @@ export default function App() {
 
   const handleUltraRailMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.button !== 0 || !ultraRailRef.current) return;
+    const now = performance.now();
     ultraDragStateRef.current = {
       active: true,
       startX: e.pageX - ultraRailRef.current.offsetLeft,
       scrollLeft: ultraRailRef.current.scrollLeft,
+      lastX: e.pageX,
+      lastTime: now,
+      velocity: 0,
       moved: false,
     };
     setIsDraggingUltraRail(true);
@@ -305,6 +325,13 @@ export default function App() {
   useEffect(() => {
     const handleWindowMouseMove = (e: MouseEvent) => {
       if (!ultraDragStateRef.current.active || !ultraRailRef.current) return;
+      const now = performance.now();
+      const dt = Math.max(8, now - ultraDragStateRef.current.lastTime);
+      const dx = e.pageX - ultraDragStateRef.current.lastX;
+      ultraDragStateRef.current.velocity = dx / dt;
+      ultraDragStateRef.current.lastX = e.pageX;
+      ultraDragStateRef.current.lastTime = now;
+
       const x = e.pageX - ultraRailRef.current.offsetLeft;
       const delta = x - ultraDragStateRef.current.startX;
       if (Math.abs(delta) > 6) {
@@ -315,8 +342,13 @@ export default function App() {
 
     const handleWindowMouseUp = () => {
       if (!ultraDragStateRef.current.active) return;
+      const { velocity, moved } = ultraDragStateRef.current;
       ultraDragStateRef.current.active = false;
       setIsDraggingUltraRail(false);
+      if (moved && ultraRailRef.current && Math.abs(velocity) > 0.15) {
+        const momentumDistance = Math.max(-420, Math.min(420, -velocity * 240));
+        ultraRailRef.current.scrollBy({ left: momentumDistance, behavior: 'smooth' });
+      }
       window.setTimeout(() => {
         ultraDragStateRef.current.moved = false;
       }, 60);
@@ -327,6 +359,9 @@ export default function App() {
     return () => {
       window.removeEventListener('mousemove', handleWindowMouseMove);
       window.removeEventListener('mouseup', handleWindowMouseUp);
+      if (ultraRailRafRef.current !== null) {
+        window.cancelAnimationFrame(ultraRailRafRef.current);
+      }
     };
   }, []);
 
@@ -765,15 +800,27 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (isDrawerOpen || isBookingOpen || isAdminOpen || selectedNode || selectedPost || selectedProduct) {
+    const isOverlayOpen =
+      isDrawerOpen ||
+      isBookingOpen ||
+      isAdminOpen ||
+      isPasswordModalOpen ||
+      Boolean(bgRemoverTarget) ||
+      Boolean(selectedNode) ||
+      Boolean(selectedPost) ||
+      Boolean(selectedProduct);
+    if (isOverlayOpen) {
+      document.documentElement.style.overflow = 'hidden';
       document.body.style.overflow = 'hidden';
     } else {
+      document.documentElement.style.overflow = '';
       document.body.style.overflow = '';
     }
     return () => {
+      document.documentElement.style.overflow = '';
       document.body.style.overflow = '';
     };
-  }, [isDrawerOpen, isBookingOpen, isAdminOpen, selectedNode, selectedPost, selectedProduct]);
+  }, [isDrawerOpen, isBookingOpen, isAdminOpen, isPasswordModalOpen, bgRemoverTarget, selectedNode, selectedPost, selectedProduct]);
 
   useEffect(() => {
     document.title = 'ULTRA — Hot Core Pilates';
@@ -874,7 +921,7 @@ export default function App() {
 
   return (
     <div
-      className="min-h-screen w-full font-hn selection:bg-[#ebd2d8] selection:text-[#3d111e] overflow-x-hidden relative"
+      className="min-h-screen w-full font-hn selection:bg-[#ebd2d8] selection:text-[#3d111e] overflow-x-clip relative"
       style={{ backgroundColor: themeColors.wine, color: themeColors.cream }}
     >
       {/* Toast Notification on Save / Sync */}
@@ -1343,20 +1390,8 @@ export default function App() {
               onScroll={handleUltraRailScroll}
               onMouseDown={handleUltraRailMouseDown}
               onDragStart={(e) => e.preventDefault()}
-              onWheel={(e) => {
-                if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && ultraRailRef.current) {
-                  const el = ultraRailRef.current;
-                  const atStart = el.scrollLeft <= 0 && e.deltaY < 0;
-                  const atEnd =
-                    el.scrollLeft + el.clientWidth >= el.scrollWidth - 2 && e.deltaY > 0;
-                  if (!atStart && !atEnd) {
-                    el.scrollLeft += e.deltaY;
-                    e.preventDefault();
-                  }
-                }
-              }}
-              className={`-mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:scroll-px-0 flex overflow-x-auto gap-4 sm:gap-6 lg:gap-7 pb-4 scrollbar-none snap-x snap-mandatory touch-pan-x overscroll-x-contain select-none ${
-                isDraggingUltraRail ? 'cursor-grabbing snap-none' : 'cursor-grab'
+              className={`-mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:scroll-px-0 flex overflow-x-auto gap-4 sm:gap-6 lg:gap-7 pb-4 scrollbar-none touch-pan-x overscroll-x-contain overscroll-y-auto select-none ${
+                isDraggingUltraRail ? 'cursor-grabbing snap-none' : 'cursor-grab snap-x snap-proximity'
               }`}
               style={{
                 scrollbarWidth: 'none',
@@ -1366,7 +1401,9 @@ export default function App() {
             >
               {ultraProducts.map((product, idx) => {
                 const prodStyled = getImageStyleProps(product.imageStyle, themeColors);
-                const isSecondaryScraperTile = idx === 1 || idx === 2;
+                const isSecondaryScraperTile =
+                  product.image?.includes('ultra_scraper_arch') ||
+                  product.image?.includes('ultra_scraper_solid');
                 const tileFitClass = product.imageStyle?.fit
                   ? product.imageStyle.fit === 'contain'
                     ? 'object-contain'
@@ -1408,7 +1445,7 @@ export default function App() {
                         openProductShowcase();
                       }
                     }}
-                    className="w-[84vw] sm:w-[360px] md:w-[390px] lg:w-[410px] shrink-0 snap-start group flex flex-col justify-between border overflow-hidden cursor-pointer shadow-2xl transition-all hover:-translate-y-1 hover:border-[#ebd2d8]/45 focus:outline-none focus:ring-2 focus:ring-[#ebd2d8]/40"
+                    className="w-[84vw] sm:w-[360px] md:w-[390px] lg:w-[410px] shrink-0 snap-start group flex flex-col justify-between border overflow-hidden cursor-pointer shadow-2xl transition-[transform,border-color,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:border-[#ebd2d8]/45 focus:outline-none focus:ring-2 focus:ring-[#ebd2d8]/40"
                     style={{ backgroundColor: `${themeColors.cardBg}60`, borderColor: `${themeColors.cream}18` }}
                   >
                     <div>
@@ -1534,29 +1571,48 @@ export default function App() {
       {/* ADMIN PASSWORD PROMPT MODAL */}
       {isPasswordModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-lg"
           onClick={() => setIsPasswordModalOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-sm bg-[#1c060e] text-[#efeee9] border border-[#ebd2d8]/25 p-6 sm:p-7 shadow-2xl animate-in fade-in zoom-in-95 duration-200"
+            className="relative w-full max-w-sm rounded-3xl border p-6 sm:p-7 overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+            style={getThemeGlassStyle(themeColors)}
           >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-4 top-0 h-px"
+              style={{
+                background: `linear-gradient(90deg, transparent, ${hexToRgba(themeColors.cream, 0.65)}, transparent)`,
+              }}
+            />
             <button
               type="button"
               onClick={() => setIsPasswordModalOpen(false)}
               aria-label="Close password modal"
-              className="absolute top-3.5 right-3.5 p-1.5 rounded-full bg-black/40 text-white/70 hover:text-white cursor-pointer"
+              className="absolute top-3.5 right-3.5 p-1.5 rounded-full backdrop-blur-md border text-white/80 hover:text-white cursor-pointer transition-colors"
+              style={{
+                backgroundColor: hexToRgba(themeColors.wine, 0.45),
+                borderColor: hexToRgba(themeColors.blush, 0.28),
+              }}
             >
               <X size={16} />
             </button>
 
             <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-full bg-[#ebd2d8]/15 border border-[#ebd2d8]/30 flex items-center justify-center text-[#ebd2d8] shrink-0">
+              <div
+                className="w-10 h-10 rounded-full border backdrop-blur-md flex items-center justify-center shrink-0 shadow-inner"
+                style={{
+                  backgroundColor: hexToRgba(themeColors.blush, 0.16),
+                  borderColor: hexToRgba(themeColors.blush, 0.35),
+                  color: themeColors.blush,
+                }}
+              >
                 <Lock size={18} />
               </div>
               <div>
-                <h3 className="text-base font-extrabold uppercase tracking-tight text-white">Studio Admin</h3>
-                <p className="text-[11px] text-[#efeee9]/70">Enter passkey to open Admin Studio</p>
+                <h3 className="text-base font-extrabold uppercase tracking-tight" style={{ color: themeColors.cream }}>Studio Admin</h3>
+                <p className="text-[11px]" style={{ color: hexToRgba(themeColors.cream, 0.72) }}>Enter passkey to open Admin Studio</p>
               </div>
             </div>
 
@@ -1618,30 +1674,88 @@ export default function App() {
         };
 
         return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-md">
-          <div className="relative w-full max-w-2xl max-h-[90dvh] overflow-y-auto bg-[#1e2714] text-white rounded-2xl sm:rounded-3xl shadow-2xl p-5 sm:p-10 border border-white/20 animate-in fade-in zoom-in-95 duration-300">
-            <button onClick={() => setSelectedNode(null)} className="absolute top-4 right-4 sm:top-6 sm:right-6 p-2 sm:p-2.5 rounded-full bg-white/10 text-white hover:bg-white/20 cursor-pointer">
+        <div
+          onClick={() => setSelectedNode(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-lg"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-2xl max-h-[90dvh] overflow-y-auto overscroll-contain rounded-2xl sm:rounded-3xl p-5 sm:p-10 border animate-in fade-in zoom-in-95 duration-300"
+            style={getThemeGlassStyle(themeColors)}
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-6 top-0 h-px"
+              style={{
+                background: `linear-gradient(90deg, transparent, ${hexToRgba(themeColors.cream, 0.7)}, transparent)`,
+              }}
+            />
+            <button
+              onClick={() => setSelectedNode(null)}
+              aria-label="Close pillar"
+              className="absolute top-4 right-4 sm:top-6 sm:right-6 p-2 sm:p-2.5 rounded-full backdrop-blur-md border transition-all hover:scale-105 cursor-pointer"
+              style={{
+                backgroundColor: hexToRgba(themeColors.cardBg, 0.55),
+                borderColor: hexToRgba(themeColors.blush, 0.32),
+                color: themeColors.cream,
+              }}
+            >
               <X size={18} />
             </button>
             <div className="flex items-center gap-3 sm:gap-4 mb-4 sm:mb-6 pr-8">
-              <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-xl sm:rounded-2xl bg-white/10 flex items-center justify-center shadow-lg shrink-0">
-                <NodeIcon className="w-7 h-7 sm:w-9 sm:h-9" style={{ color: '#d1dee7' }} />
+              <div
+                className="w-12 h-12 sm:w-16 sm:h-16 rounded-xl sm:rounded-2xl backdrop-blur-md border flex items-center justify-center shadow-lg shrink-0"
+                style={{
+                  backgroundColor: hexToRgba(themeColors.blush, 0.14),
+                  borderColor: hexToRgba(themeColors.blush, 0.34),
+                  boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.32)',
+                }}
+              >
+                <NodeIcon className="w-7 h-7 sm:w-9 sm:h-9" style={{ color: themeColors.blush }} />
               </div>
               <div>
-                <span className="text-[10px] sm:text-xs uppercase tracking-[0.2em] text-[#d1dee7] font-bold block mb-0.5 sm:mb-1">
+                <span
+                  className="text-[10px] sm:text-xs uppercase tracking-[0.2em] font-bold block mb-0.5 sm:mb-1"
+                  style={{ color: themeColors.blush }}
+                >
                   Pillar {selectedNode.number} &bull; {selectedNode.label}
                 </span>
-                <h2 className="text-xl sm:text-3xl font-extrabold uppercase tracking-tight text-white leading-tight">{selectedNode.meaning}</h2>
+                <h2
+                  className="text-xl sm:text-3xl font-extrabold uppercase tracking-tight leading-tight"
+                  style={{ color: themeColors.cream }}
+                >
+                  {selectedNode.meaning}
+                </h2>
               </div>
             </div>
-            <p className="text-xs sm:text-sm text-white/80 leading-relaxed font-light mb-5 sm:mb-8">{selectedNode.description}</p>
+            <p
+              className="text-xs sm:text-sm leading-relaxed font-light mb-5 sm:mb-8"
+              style={{ color: hexToRgba(themeColors.cream, 0.85) }}
+            >
+              {selectedNode.description}
+            </p>
             <div className="mb-5 sm:mb-8">
-              <span className="text-[11px] sm:text-xs uppercase tracking-widest font-bold text-[#d1dee7] block mb-2.5 sm:mb-3">Core Physiological Benefits</span>
+              <span
+                className="text-[11px] sm:text-xs uppercase tracking-widest font-bold block mb-2.5 sm:mb-3"
+                style={{ color: themeColors.blush }}
+              >
+                Core Physiological Benefits
+              </span>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
                 {selectedNode.benefits.map((benefit, idx) => (
-                  <div key={idx} className="p-2.5 sm:p-3 rounded-xl bg-white/5 border border-white/10 flex items-center gap-2">
-                    <CheckCircle2 size={15} className="text-[#d1dee7] shrink-0" />
-                    <span className="text-xs font-semibold text-white">{benefit}</span>
+                  <div
+                    key={idx}
+                    className="p-2.5 sm:p-3 rounded-xl backdrop-blur-md border flex items-center gap-2"
+                    style={{
+                      backgroundColor: hexToRgba(themeColors.cardBg, 0.42),
+                      borderColor: hexToRgba(themeColors.blush, 0.22),
+                      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.2)',
+                    }}
+                  >
+                    <CheckCircle2 size={15} className="shrink-0" style={{ color: themeColors.blush }} />
+                    <span className="text-xs font-semibold" style={{ color: themeColors.cream }}>
+                      {benefit}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -1657,11 +1771,19 @@ export default function App() {
                     handleViewPillarBlog();
                   }
                 }}
-                className="p-4 sm:p-5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 hover:border-[#d1dee7]/50 transition-all mb-5 sm:mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 cursor-pointer"
+                className="p-4 sm:p-5 rounded-2xl backdrop-blur-md border transition-all mb-5 sm:mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 cursor-pointer hover:-translate-y-0.5"
+                style={{
+                  backgroundColor: hexToRgba(themeColors.cardBg, 0.48),
+                  borderColor: hexToRgba(themeColors.blush, 0.28),
+                  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.24), 0 10px 30px -10px rgba(0,0,0,0.45)',
+                }}
               >
                 <div className="flex items-start gap-3 sm:gap-4 min-w-0 flex-1">
                   {linkedPost.image?.trim() && (
-                    <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border border-white/20 shrink-0 bg-black/40">
+                    <div
+                      className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border shrink-0 bg-black/40"
+                      style={{ borderColor: hexToRgba(themeColors.blush, 0.3) }}
+                    >
                       <img
                         src={linkedPost.image}
                         alt={linkedPost.title}
@@ -1671,16 +1793,25 @@ export default function App() {
                     </div>
                   )}
                   <div className="min-w-0">
-                    <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-widest text-[#d1dee7] font-bold mb-1">
+                    <span
+                      className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-widest font-bold mb-1"
+                      style={{ color: themeColors.blush }}
+                    >
                       <LinkedBlogIcon size={12} />
                       <span>
                         Pillar {selectedNode.number} Journal · {linkedPillarInfo?.iconLabel || 'Studio'} Icon
                       </span>
                     </span>
-                    <h4 className="text-sm sm:text-base font-bold text-white mb-1 leading-snug">
+                    <h4
+                      className="text-sm sm:text-base font-bold mb-1 leading-snug"
+                      style={{ color: themeColors.cream }}
+                    >
                       {linkedPost.title}
                     </h4>
-                    <p className="text-xs text-white/75 line-clamp-2">
+                    <p
+                      className="text-xs line-clamp-2"
+                      style={{ color: hexToRgba(themeColors.cream, 0.78) }}
+                    >
                       {linkedPost.excerpt}
                     </p>
                   </div>
@@ -1691,7 +1822,12 @@ export default function App() {
                     e.stopPropagation();
                     handleViewPillarBlog();
                   }}
-                  className="w-full sm:w-auto justify-center px-5 py-2.5 rounded-full bg-white text-[#637341] hover:bg-[#d1dee7] text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer shadow-lg shrink-0 whitespace-nowrap"
+                  className="w-full sm:w-auto justify-center px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer shadow-lg shrink-0 whitespace-nowrap hover:brightness-105"
+                  style={{
+                    backgroundColor: themeColors.blush,
+                    color: themeColors.wine,
+                    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.6), 0 8px 20px -6px rgba(0,0,0,0.45)',
+                  }}
                 >
                   <BookOpen size={15} />
                   <span>Click to View Blog</span>
@@ -1700,7 +1836,16 @@ export default function App() {
               </div>
             )}
             <div className="flex justify-end">
-              <button onClick={() => setSelectedNode(null)} className="w-full sm:w-auto px-6 py-3 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold uppercase tracking-widest cursor-pointer border border-white/20">
+              <button
+                onClick={() => setSelectedNode(null)}
+                className="w-full sm:w-auto px-6 py-3 rounded-full backdrop-blur-md text-xs font-bold uppercase tracking-widest cursor-pointer border transition-all hover:brightness-110"
+                style={{
+                  backgroundColor: hexToRgba(themeColors.cardBg, 0.55),
+                  borderColor: hexToRgba(themeColors.blush, 0.34),
+                  color: themeColors.cream,
+                  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.28)',
+                }}
+              >
                 Close Pillar
               </button>
             </div>
@@ -1731,31 +1876,41 @@ export default function App() {
 
         return (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-6 bg-black/85 backdrop-blur-md"
+            className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-6 bg-black/75 backdrop-blur-lg"
             onClick={closeProductModal}
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-4xl h-[100dvh] sm:h-auto sm:max-h-[90vh] overflow-y-auto grid grid-cols-1 md:grid-cols-12 border-0 sm:border shadow-2xl"
-              style={{
-                backgroundColor: themeColors.wine,
-                color: themeColors.cream,
-                borderColor: `${themeColors.cream}22`,
-              }}
+              className="relative w-full max-w-4xl h-[100dvh] sm:h-auto sm:max-h-[90vh] overflow-y-auto overscroll-contain grid grid-cols-1 md:grid-cols-12 rounded-none sm:rounded-3xl border-0 sm:border"
+              style={getThemeGlassStyle(themeColors)}
             >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-8 top-0 h-px z-20"
+                style={{
+                  background: `linear-gradient(90deg, transparent, ${hexToRgba(themeColors.cream, 0.7)}, transparent)`,
+                }}
+              />
               <button
                 type="button"
                 onClick={closeProductModal}
                 aria-label="Close product details"
-                className="absolute top-3.5 right-3.5 z-20 p-2 rounded-full bg-black/60 text-white hover:bg-black/80 border border-white/15 cursor-pointer"
+                className="absolute top-3.5 right-3.5 z-20 p-2 rounded-full backdrop-blur-md text-white border cursor-pointer transition-all hover:scale-105"
+                style={{
+                  backgroundColor: hexToRgba(themeColors.wine, 0.55),
+                  borderColor: hexToRgba(themeColors.blush, 0.35),
+                }}
               >
                 <X size={18} />
               </button>
 
               {/* Left Column: Active Photo + Additional Uploads */}
               <div
-                className="md:col-span-6 p-4 sm:p-6 flex flex-col gap-3.5 border-b md:border-b-0 md:border-r"
-                style={{ backgroundColor: '#14060b', borderColor: `${themeColors.cream}15` }}
+                className="md:col-span-6 p-4 sm:p-6 flex flex-col gap-3.5 border-b md:border-b-0 md:border-r backdrop-blur-md"
+                style={{
+                  backgroundColor: hexToRgba(themeColors.wine, 0.45),
+                  borderColor: hexToRgba(themeColors.blush, 0.2),
+                }}
               >
                 <div className="relative h-72 sm:h-96 bg-black overflow-hidden border" style={{ borderColor: `${themeColors.cream}18` }}>
                   {activePhoto && (
@@ -1982,10 +2137,19 @@ export default function App() {
 
       {/* ADMIN STUDIO SETTINGS MODAL */}
       {isAdminOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4 bg-black/85 backdrop-blur-md">
-          <div className="relative w-full max-w-5xl h-[100dvh] sm:h-auto sm:max-h-[92vh] bg-[#1a1a1a] text-[#efeee9] rounded-none sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col border-0 sm:border border-white/15">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-lg">
+          <div
+            className="relative w-full max-w-5xl h-[100dvh] sm:h-auto sm:max-h-[92vh] rounded-none sm:rounded-3xl overflow-hidden flex flex-col border-0 sm:border"
+            style={getThemeGlassStyle(themeColors, { darkness: 'deep' })}
+          >
             {/* Header */}
-            <div className="px-4 py-3.5 sm:px-8 sm:py-5 border-b border-white/10 flex flex-wrap items-center justify-between gap-3 bg-[#141414]">
+            <div
+              className="px-4 py-3.5 sm:px-8 sm:py-5 border-b flex flex-wrap items-center justify-between gap-3 backdrop-blur-md"
+              style={{
+                backgroundColor: hexToRgba(themeColors.wine, 0.55),
+                borderColor: hexToRgba(themeColors.blush, 0.2),
+              }}
+            >
               <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                 <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#ebd2d8] text-[#3d111e] flex items-center justify-center font-bold text-xs sm:text-sm shrink-0">AS</div>
                 <div className="min-w-0">
@@ -2036,7 +2200,13 @@ export default function App() {
             </div>
 
             {/* Tabs Bar */}
-            <div className="flex border-b border-white/10 bg-[#161616] px-3 sm:px-8 gap-1 sm:gap-2 overflow-x-auto scrollbar-none">
+            <div
+              className="flex border-b px-3 sm:px-8 gap-1 sm:gap-2 overflow-x-auto scrollbar-none backdrop-blur-md"
+              style={{
+                backgroundColor: hexToRgba(themeColors.wine, 0.4),
+                borderColor: hexToRgba(themeColors.blush, 0.16),
+              }}
+            >
               {[
                 { id: 'hero', label: 'Hero Visuals', icon: ImageIcon },
                 { id: 'copy', label: 'Titles & Copy', icon: FileText },
@@ -2064,7 +2234,7 @@ export default function App() {
             </div>
 
             {/* Tab Body */}
-            <div className="p-4 sm:p-8 overflow-y-auto flex-1 space-y-5 sm:space-y-6">
+            <div className="p-4 sm:p-8 overflow-y-auto overscroll-contain flex-1 space-y-5 sm:space-y-6">
               {/* Contextual Auth / Domain Error Callout */}
               {authErrorDetail && (
                 <div className="p-4 sm:p-5 rounded-2xl bg-amber-950/40 border border-amber-500/40 text-amber-200 space-y-3">
@@ -3688,7 +3858,13 @@ export default function App() {
             </div>
 
             {/* Modal Footer */}
-            <div className="px-4 py-3 sm:px-8 sm:py-4 border-t border-white/10 bg-[#141414] flex items-center justify-between gap-3">
+            <div
+              className="px-4 py-3 sm:px-8 sm:py-4 border-t flex items-center justify-between gap-3 backdrop-blur-md"
+              style={{
+                backgroundColor: hexToRgba(themeColors.wine, 0.55),
+                borderColor: hexToRgba(themeColors.blush, 0.2),
+              }}
+            >
               <span className="hidden sm:inline text-xs text-white/50">
                 {adminUser && isAdminVerified
                   ? `Connected to Firestore as ${adminUser.email} • Live sync active`

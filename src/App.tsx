@@ -221,8 +221,8 @@ export default function App() {
 
   // Ultra Collection Horizontal Rail State & Handlers
   const ultraRailRef = useRef<HTMLDivElement | null>(null);
+  const ultraProgressBarRef = useRef<HTMLDivElement | null>(null);
   const ultraRailRafRef = useRef<number | null>(null);
-  const [ultraRailScrollPct, setUltraRailScrollPct] = useState(0);
   const [activeUltraSlideIdx, setActiveUltraSlideIdx] = useState(0);
   const [isDraggingUltraRail, setIsDraggingUltraRail] = useState(false);
   const ultraDragStateRef = useRef<{
@@ -250,13 +250,18 @@ export default function App() {
       const el = ultraRailRef.current;
       if (!el) return;
       const maxScroll = el.scrollWidth - el.clientWidth;
+      const minWidthPct = 100 / Math.max(1, ultraProducts.length);
       if (maxScroll <= 0) {
-        setUltraRailScrollPct((prev) => (prev === 0 ? prev : 0));
+        if (ultraProgressBarRef.current) {
+          ultraProgressBarRef.current.style.width = `${minWidthPct}%`;
+        }
         setActiveUltraSlideIdx((prev) => (prev === 0 ? prev : 0));
         return;
       }
-      const pct = Math.round(Math.max(0, Math.min(100, (el.scrollLeft / maxScroll) * 100)));
-      setUltraRailScrollPct((prev) => (prev === pct ? prev : pct));
+      const pct = Math.max(0, Math.min(100, (el.scrollLeft / maxScroll) * 100));
+      if (ultraProgressBarRef.current) {
+        ultraProgressBarRef.current.style.width = `${Math.max(minWidthPct, pct)}%`;
+      }
 
       if (el.scrollLeft + el.clientWidth >= el.scrollWidth - 4) {
         const lastIdx = Math.max(0, ultraProducts.length - 1);
@@ -847,6 +852,21 @@ export default function App() {
     document.getElementById('ultra-collection')?.scrollIntoView({ behavior: 'smooth' });
   }, [ultraProducts]);
 
+  const handleSmoothAnchorClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+    if (!href.startsWith('#')) return;
+    const id = href.slice(1);
+    if (!id) {
+      e.preventDefault();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    const target = document.getElementById(id);
+    if (target) {
+      e.preventDefault();
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   const handleOpenBooking = (sessionName?: string) => {
     if (sessionName) {
       setSelectedSession(sessionName);
@@ -941,7 +961,7 @@ export default function App() {
       {/* ========================================================================= */}
       {/* SECTION 1: ULTRA PORTFOLIO HERO                                          */}
       {/* ========================================================================= */}
-      <section className="relative h-[100dvh] w-full overflow-hidden bg-[#141414] font-hn text-cream select-none">
+      <section className="relative h-[100svh] w-full overflow-hidden bg-black font-hn text-cream select-none">
         {/* Background image */}
         {heroConfig.bgImage?.trim() && (() => {
           const bgStyled = getImageStyleProps(heroConfig.bgImageStyle, themeColors);
@@ -1035,25 +1055,29 @@ export default function App() {
             >
               <a
                 href="#transformations"
-                className="px-3 py-1.5 rounded-full text-[11px] font-medium uppercase tracking-[0.16em] text-cream/90 hover:text-cream hover:bg-white/15 transition-all whitespace-nowrap"
+                onClick={(e) => handleSmoothAnchorClick(e, '#transformations')}
+                className="px-3 py-1.5 rounded-full text-[11px] font-medium uppercase tracking-[0.16em] text-cream/90 hover:text-cream hover:bg-white/15 transition-colors whitespace-nowrap"
               >
                 Wellness
               </a>
               <a
                 href="#gallery"
-                className="px-3 py-1.5 rounded-full text-[11px] font-medium uppercase tracking-[0.16em] text-cream/90 hover:text-cream hover:bg-white/15 transition-all whitespace-nowrap"
+                onClick={(e) => handleSmoothAnchorClick(e, '#gallery')}
+                className="px-3 py-1.5 rounded-full text-[11px] font-medium uppercase tracking-[0.16em] text-cream/90 hover:text-cream hover:bg-white/15 transition-colors whitespace-nowrap"
               >
                 Gallery
               </a>
               <a
                 href="#blog"
-                className="px-3 py-1.5 rounded-full text-[11px] font-medium uppercase tracking-[0.16em] text-cream/90 hover:text-cream hover:bg-white/15 transition-all whitespace-nowrap"
+                onClick={(e) => handleSmoothAnchorClick(e, '#blog')}
+                className="px-3 py-1.5 rounded-full text-[11px] font-medium uppercase tracking-[0.16em] text-cream/90 hover:text-cream hover:bg-white/15 transition-colors whitespace-nowrap"
               >
                 Journal
               </a>
               <a
                 href="#ultra-collection"
-                className="hidden md:inline-flex px-3 py-1.5 rounded-full text-[11px] font-medium uppercase tracking-[0.16em] text-cream/90 hover:text-cream hover:bg-white/15 transition-all whitespace-nowrap"
+                onClick={(e) => handleSmoothAnchorClick(e, '#ultra-collection')}
+                className="hidden md:inline-flex px-3 py-1.5 rounded-full text-[11px] font-medium uppercase tracking-[0.16em] text-cream/90 hover:text-cream hover:bg-white/15 transition-colors whitespace-nowrap"
               >
                 Collection
               </a>
@@ -1132,8 +1156,11 @@ export default function App() {
                     <a
                       key={item.label}
                       href={item.href}
-                      onClick={() => setIsDrawerOpen(false)}
-                      className="font-hn text-3xl text-cream hover:opacity-60 transition-all block"
+                      onClick={(e) => {
+                        setIsDrawerOpen(false);
+                        handleSmoothAnchorClick(e, item.href);
+                      }}
+                      className="font-hn text-3xl text-cream hover:opacity-60 transition-opacity block"
                     >
                       {item.label}
                     </a>
@@ -1340,9 +1367,10 @@ export default function App() {
                     style={{ backgroundColor: `${themeColors.cream}18` }}
                   >
                     <div
-                      className="h-full transition-all duration-200 ease-out"
+                      ref={ultraProgressBarRef}
+                      className="h-full transition-[width] duration-150 ease-out"
                       style={{
-                        width: `${Math.max(100 / Math.max(1, ultraProducts.length), ultraRailScrollPct)}%`,
+                        width: `${100 / Math.max(1, ultraProducts.length)}%`,
                         backgroundColor: themeColors.blush,
                       }}
                     />
@@ -1354,9 +1382,9 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => scrollUltraRailByDirection(-1)}
-                      disabled={activeUltraSlideIdx === 0 && ultraRailScrollPct <= 1}
+                      disabled={activeUltraSlideIdx === 0}
                       aria-label="Scroll releases left"
-                      className="p-2 sm:p-2.5 border transition-all hover:opacity-80 disabled:opacity-35 cursor-pointer disabled:cursor-default"
+                      className="p-2 sm:p-2.5 border transition-opacity hover:opacity-80 disabled:opacity-35 cursor-pointer disabled:cursor-default"
                       style={{
                         backgroundColor: `${themeColors.cardBg}70`,
                         borderColor: `${themeColors.cream}20`,
@@ -1368,9 +1396,9 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => scrollUltraRailByDirection(1)}
-                      disabled={activeUltraSlideIdx >= ultraProducts.length - 1 && ultraRailScrollPct >= 99}
+                      disabled={activeUltraSlideIdx >= ultraProducts.length - 1}
                       aria-label="Scroll releases right"
-                      className="p-2 sm:p-2.5 border transition-all hover:opacity-80 disabled:opacity-35 cursor-pointer disabled:cursor-default"
+                      className="p-2 sm:p-2.5 border transition-opacity hover:opacity-80 disabled:opacity-35 cursor-pointer disabled:cursor-default"
                       style={{
                         backgroundColor: `${themeColors.cardBg}70`,
                         borderColor: `${themeColors.cream}20`,
@@ -1384,14 +1412,14 @@ export default function App() {
               </div>
             </div>
 
-            {/* Horizontal Snap Rail */}
+            {/* Horizontal Rail */}
             <div
               ref={ultraRailRef}
               onScroll={handleUltraRailScroll}
               onMouseDown={handleUltraRailMouseDown}
               onDragStart={(e) => e.preventDefault()}
-              className={`-mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:scroll-px-0 flex overflow-x-auto gap-4 sm:gap-6 lg:gap-7 pb-4 scrollbar-none touch-pan-x overscroll-x-contain overscroll-y-auto select-none ${
-                isDraggingUltraRail ? 'cursor-grabbing snap-none' : 'cursor-grab snap-x snap-proximity'
+              className={`-mx-4 px-4 sm:mx-0 sm:px-0 flex overflow-x-auto gap-4 sm:gap-6 lg:gap-7 pb-4 scrollbar-none touch-pan-x overscroll-x-contain overscroll-y-auto select-none ${
+                isDraggingUltraRail ? 'cursor-grabbing' : 'cursor-grab'
               }`}
               style={{
                 scrollbarWidth: 'none',

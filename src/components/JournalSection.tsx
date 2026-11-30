@@ -316,7 +316,6 @@ export function JournalSection({
   const [readProgress, setReadProgress] = useState(0);
   const [copiedArticleId, setCopiedArticleId] = useState<number | null>(null);
   const [sectionInView, setSectionInView] = useState(false);
-  const [railScrollPct, setRailScrollPct] = useState(0);
   const [activeSlideIdx, setActiveSlideIdx] = useState(0);
   const [isDraggingRail, setIsDraggingRail] = useState(false);
   const [hoveredPostId, setHoveredPostId] = useState<number | null>(null);
@@ -324,6 +323,7 @@ export function JournalSection({
 
   const sectionRef = useRef<HTMLElement | null>(null);
   const railRef = useRef<HTMLDivElement | null>(null);
+  const journalProgressBarRef = useRef<HTMLDivElement | null>(null);
   const railRafRef = useRef<number | null>(null);
   const readerScrollRafRef = useRef<number | null>(null);
   const readerHeroRef = useRef<HTMLDivElement | null>(null);
@@ -419,8 +419,10 @@ export function JournalSection({
 
   // Reset horizontal rail progress when filter changes
   useEffect(() => {
-    setRailScrollPct(0);
     setActiveSlideIdx(0);
+    if (journalProgressBarRef.current) {
+      journalProgressBarRef.current.style.width = `${100 / Math.max(1, railPosts.length)}%`;
+    }
     if (railRef.current) {
       railRef.current.scrollTo({ left: 0, behavior: 'smooth' });
     }
@@ -433,13 +435,18 @@ export function JournalSection({
       const el = railRef.current;
       if (!el) return;
       const maxScroll = el.scrollWidth - el.clientWidth;
+      const minWidthPct = 100 / Math.max(1, railPosts.length);
       if (maxScroll <= 0) {
-        setRailScrollPct((prev) => (prev === 0 ? prev : 0));
+        if (journalProgressBarRef.current) {
+          journalProgressBarRef.current.style.width = `${minWidthPct}%`;
+        }
         setActiveSlideIdx((prev) => (prev === 0 ? prev : 0));
         return;
       }
-      const pct = Math.round(Math.max(0, Math.min(100, (el.scrollLeft / maxScroll) * 100)));
-      setRailScrollPct((prev) => (prev === pct ? prev : pct));
+      const pct = Math.max(0, Math.min(100, (el.scrollLeft / maxScroll) * 100));
+      if (journalProgressBarRef.current) {
+        journalProgressBarRef.current.style.width = `${Math.max(minWidthPct, pct)}%`;
+      }
 
       if (el.scrollLeft + el.clientWidth >= el.scrollWidth - 4) {
         const lastIdx = Math.max(0, railPosts.length - 1);
@@ -704,9 +711,10 @@ export function JournalSection({
                     style={{ backgroundColor: `${themeColors.cream}18` }}
                   >
                     <div
-                      className="h-full transition-all duration-200 ease-out"
+                      ref={journalProgressBarRef}
+                      className="h-full transition-[width] duration-150 ease-out"
                       style={{
-                        width: `${Math.max(100 / Math.max(1, railPosts.length), railScrollPct)}%`,
+                        width: `${100 / Math.max(1, railPosts.length)}%`,
                         backgroundColor: themeColors.blush,
                       }}
                     />
@@ -718,9 +726,9 @@ export function JournalSection({
                     <button
                       type="button"
                       onClick={() => scrollRailByDirection(-1)}
-                      disabled={activeSlideIdx === 0 && railScrollPct <= 1}
+                      disabled={activeSlideIdx === 0}
                       aria-label="Scroll articles left"
-                      className="p-2 sm:p-2.5 border transition-all hover:opacity-80 disabled:opacity-35 cursor-pointer disabled:cursor-default"
+                      className="p-2 sm:p-2.5 border transition-opacity hover:opacity-80 disabled:opacity-35 cursor-pointer disabled:cursor-default"
                       style={{
                         backgroundColor: `${themeColors.cardBg}70`,
                         borderColor: `${themeColors.cream}20`,
@@ -732,9 +740,9 @@ export function JournalSection({
                     <button
                       type="button"
                       onClick={() => scrollRailByDirection(1)}
-                      disabled={activeSlideIdx >= railPosts.length - 1 && railScrollPct >= 99}
+                      disabled={activeSlideIdx >= railPosts.length - 1}
                       aria-label="Scroll articles right"
-                      className="p-2 sm:p-2.5 border transition-all hover:opacity-80 disabled:opacity-35 cursor-pointer disabled:cursor-default"
+                      className="p-2 sm:p-2.5 border transition-opacity hover:opacity-80 disabled:opacity-35 cursor-pointer disabled:cursor-default"
                       style={{
                         backgroundColor: `${themeColors.cardBg}70`,
                         borderColor: `${themeColors.cream}20`,
@@ -747,14 +755,14 @@ export function JournalSection({
                 )}
               </div>
 
-              {/* Unified Cross-Device Horizontal Snap-Scroll Journal Rail */}
+              {/* Unified Cross-Device Horizontal Journal Rail */}
               <div
                 ref={railRef}
                 onScroll={handleRailScroll}
                 onMouseDown={handleRailMouseDown}
                 onDragStart={(e) => e.preventDefault()}
-                className={`-mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:scroll-px-0 flex overflow-x-auto gap-4 sm:gap-6 lg:gap-7 pb-4 scrollbar-none touch-pan-x overscroll-x-contain overscroll-y-auto select-none ${
-                  isDraggingRail ? 'cursor-grabbing snap-none' : 'cursor-grab snap-x snap-proximity'
+                className={`-mx-4 px-4 sm:mx-0 sm:px-0 flex overflow-x-auto gap-4 sm:gap-6 lg:gap-7 pb-4 scrollbar-none touch-pan-x overscroll-x-contain overscroll-y-auto select-none ${
+                  isDraggingRail ? 'cursor-grabbing' : 'cursor-grab'
                 }`}
                 style={{
                   scrollbarWidth: 'none',

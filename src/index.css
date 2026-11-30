@@ -10,19 +10,19 @@
 }
 
 :root {
-  --sage-bg: #637341;
+  --sage-bg: #000000;
   --shape-color: #d1dee7;
 }
 
 html {
-  scroll-behavior: smooth;
   scroll-padding-top: 80px;
   overflow-x: clip;
+  background-color: #000000;
 }
 
 body {
   font-family: 'Plus Jakarta Sans', 'Helvetica Neue ME', Helvetica, Arial, sans-serif;
-  background-color: var(--sage-bg);
+  background-color: #000000;
   color: #ffffff;
   margin: 0;
   padding: 0;
@@ -55,31 +55,30 @@ body {
 
 /* Organic Float Keyframes */
 @keyframes organic-float-1 {
-    0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
-    25% { transform: translateY(-15px) rotate(2deg) scale(1.05); }
-    50% { transform: translateY(-5px) rotate(-1deg) scale(0.95); }
-    75% { transform: translateY(-20px) rotate(1deg) scale(1.02); }
+    0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+    25% { transform: translate3d(0, -14px, 0) rotate(1.5deg); }
+    50% { transform: translate3d(0, -5px, 0) rotate(-1deg); }
+    75% { transform: translate3d(0, -18px, 0) rotate(1deg); }
 }
 
 @keyframes organic-float-2 {
-    0%, 100% { transform: translateY(0) rotate(0deg); }
-    33% { transform: translateY(-18px) rotate(-5deg); }
-    66% { transform: translateY(-8px) rotate(5deg); }
+    0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+    33% { transform: translate3d(0, -16px, 0) rotate(-3deg); }
+    66% { transform: translate3d(0, -7px, 0) rotate(3deg); }
 }
 
 @keyframes organic-float-3 {
-    0%, 100% { transform: translateY(0) scale(1); }
-    50% { transform: translateY(-25px) scale(1.1); }
+    0%, 100% { transform: translate3d(0, 0, 0); }
+    50% { transform: translate3d(0, -20px, 0); }
 }
 
-.float-1 { animation: organic-float-1 6s ease-in-out infinite; }
-.float-2 { animation: organic-float-2 5s ease-in-out infinite; }
-.float-3 { animation: organic-float-3 7s ease-in-out infinite; }
-.float-4 { animation: organic-float-1 8s ease-in-out infinite reverse; }
-.float-5 { animation: organic-float-2 4.5s ease-in-out infinite; }
+.float-1 { animation: organic-float-1 6s ease-in-out infinite; will-change: transform; }
+.float-2 { animation: organic-float-2 5s ease-in-out infinite; will-change: transform; }
+.float-3 { animation: organic-float-3 7s ease-in-out infinite; will-change: transform; }
+.float-4 { animation: organic-float-1 8s ease-in-out infinite reverse; will-change: transform; }
+.float-5 { animation: organic-float-2 4.5s ease-in-out infinite; will-change: transform; }
 
 .shape-container {
-    perspective: 1000px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -89,14 +88,12 @@ body {
 
 .wellness-icon {
     color: var(--shape-color);
-    transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-    filter: drop-shadow(0 4px 6px rgba(0,0,0,0.1));
+    transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), color 0.35s ease;
 }
 
 .shape-container:hover .wellness-icon {
     color: #ffffff;
-    transform: scale(1.15);
-    filter: drop-shadow(0 12px 20px rgba(0,0,0,0.15));
+    transform: scale(1.12);
 }
 
 .label {
@@ -134,8 +131,8 @@ body {
 }
 
 @keyframes marqueeScroll {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
 }
 
 @keyframes pulseGlow {

@@ -92,12 +92,11 @@ body {
 }
 
 .shape-container:hover .wellness-icon {
-    color: #ffffff;
+    opacity: 0.82;
     transform: scale(1.12);
 }
 
 .label {
-    color: #ffffff;
     font-weight: 700;
     letter-spacing: 0.15em;
     text-transform: uppercase;
@@ -161,9 +160,9 @@ body {
 .skeleton-shimmer {
   background-image: linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0.03) 0%,
-    rgba(235, 210, 216, 0.14) 50%,
-    rgba(255, 255, 255, 0.03) 100%
+    rgba(255, 255, 255, 0.04) 0%,
+    rgba(255, 255, 255, 0.28) 50%,
+    rgba(255, 255, 255, 0.04) 100%
   );
   background-size: 200% 100%;
   animation: skeletonShimmer 1.6s ease-in-out infinite;

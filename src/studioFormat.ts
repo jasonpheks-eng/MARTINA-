@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import workoutBlogImg from './assets/images/workout_reformer_blog_1795354781369.jpg';
 import peaceBlogImg from './assets/images/peace_breath_blog_1795354780936.jpg';
 import loveBlogImg from './assets/images/love_connection_blog_1795354781077.jpg';
+import ultraArchScrapersImg from './assets/images/ultra_arch_scrapers_1797255460414.jpg';
 
 export type GalleryFilterMode = 'all' | 'compact' | 'large' | 'minimal';
 export type TextAnimStyle = 'marquee' | 'pulse' | 'float' | 'fadeUp' | 'none';
@@ -160,7 +161,10 @@ export interface ThemeColors {
   cream: string;
   wellnessBg: string;
   wellnessIcon: string;
+  paletteVersion?: number;
 }
+
+export const STUDIO_CLAY_PALETTE_VERSION = 2;
 
 export interface GalleryItem {
   id: number;
@@ -276,12 +280,13 @@ export const DEFAULT_STUDIO_FORMAT: StudioFormatSnapshot = {
     'Anyone craving personalised attention',
   ],
   themeColors: {
-    wine: '#3d111e',
-    blush: '#ebd2d8',
-    cardBg: '#52192b',
-    cream: '#efeee9',
-    wellnessBg: '#637341',
-    wellnessIcon: '#d1dee7',
+    wine: '#785948',
+    blush: '#eed8c9',
+    cardBg: '#886451',
+    cream: '#f8f1ec',
+    wellnessBg: '#694C3D',
+    wellnessIcon: '#f0d8c8',
+    paletteVersion: STUDIO_CLAY_PALETTE_VERSION,
   },
   galleryFilter: 'all',
   textAnimStyle: 'marquee',
@@ -517,7 +522,7 @@ Between afternoon sessions, a char-toasted wrap packed with crispy spiced chicke
       id: 9,
       title: 'ULTRA U-Curve Arch Tongue Scraper',
       price: 28000,
-      image: '/assets/aistudio/ultra_scraper_arch.png',
+      image: ultraArchScrapersImg,
       additionalImages: [],
       category: 'Oral Wellness',
       description:
@@ -577,6 +582,8 @@ export function migrateUltraProducts(products: UltraProduct[] | undefined | null
     const nextImage =
       p.id === 8 && (!p.image?.trim() || p.image === '/assets/aistudio/ultra_scraper_solid.png')
         ? '/assets/aistudio/image_6d43b2f9.png'
+        : p.id === 9 && (!p.image?.trim() || p.image === '/assets/aistudio/ultra_scraper_arch.png')
+        ? ultraArchScrapersImg
         : p.image;
     return {
       ...p,
@@ -735,6 +742,24 @@ export function migrateSectionCopy(
   return merged;
 }
 
+export function migrateThemeColors(
+  colors: Partial<ThemeColors> | undefined | null
+): ThemeColors {
+  if (!colors) {
+    return { ...DEFAULT_STUDIO_FORMAT.themeColors };
+  }
+  if (
+    typeof colors.paletteVersion !== 'number' ||
+    colors.paletteVersion < STUDIO_CLAY_PALETTE_VERSION
+  ) {
+    return { ...DEFAULT_STUDIO_FORMAT.themeColors };
+  }
+  return {
+    ...DEFAULT_STUDIO_FORMAT.themeColors,
+    ...colors,
+  };
+}
+
 export function resolveImageBgColor(bgColor: string | undefined, themeColors: ThemeColors): string | undefined {
   if (!bgColor || bgColor === 'transparent') return undefined;
   if (bgColor === 'theme-wine') return themeColors.wine;
@@ -785,7 +810,29 @@ export function getImageStyleProps(
   return { imgStyle, containerBg, fitClass, roundedClass };
 }
 
-export function hexToRgba(hex: string | undefined, alpha: number, fallbackHex = '#3d111e'): string {
+export function isLightHexColor(hex: string | undefined, fallbackHex = '#d9c5b2'): boolean {
+  const clean = (hex || fallbackHex).trim().replace(/^#/, '');
+  const normalized =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => `${c}${c}`)
+          .join('')
+      : clean.length === 6
+      ? clean
+      : fallbackHex.replace(/^#/, '');
+
+  const r = parseInt(normalized.slice(0, 2), 16) / 255;
+  const g = parseInt(normalized.slice(2, 4), 16) / 255;
+  const b = parseInt(normalized.slice(4, 6), 16) / 255;
+  if ([r, g, b].some((v) => Number.isNaN(v))) return false;
+
+  const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  const luminance = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  return luminance > 0.36;
+}
+
+export function hexToRgba(hex: string | undefined, alpha: number, fallbackHex = '#765848'): string {
   const clean = (hex || fallbackHex).trim().replace(/^#/, '');
   const normalized =
     clean.length === 3
@@ -802,38 +849,85 @@ export function hexToRgba(hex: string | undefined, alpha: number, fallbackHex = 
   const b = parseInt(normalized.slice(4, 6), 16);
 
   if ([r, g, b].some((v) => Number.isNaN(v))) {
-    return `rgba(61, 17, 30, ${alpha})`;
+    return `rgba(118, 88, 72, ${alpha})`;
   }
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
 export function getThemeGlassStyle(
   themeColors: ThemeColors,
-  options?: { darkness?: 'medium' | 'deep' }
+  options?: { darkness?: 'medium' | 'deep'; forceDarkGlass?: boolean }
 ): CSSProperties {
   const isDeep = options?.darkness === 'deep';
-  const topHighlight = hexToRgba(themeColors.blush, isDeep ? 0.14 : 0.22, '#ebd2d8');
-  const midCard = hexToRgba(themeColors.cardBg, isDeep ? 0.72 : 0.56, '#52192b');
-  const deepWine = hexToRgba(themeColors.wine, isDeep ? 0.86 : 0.74, '#3d111e');
-  const borderTint = hexToRgba(themeColors.blush, isDeep ? 0.28 : 0.36, '#ebd2d8');
-  const glowTint = hexToRgba(themeColors.blush, 0.16, '#ebd2d8');
+  const themeIsLight = isLightHexColor(themeColors.wine);
+
+  if (options?.forceDarkGlass && themeIsLight) {
+    return {
+      backgroundImage: [
+        `linear-gradient(125deg, rgba(255, 255, 255, ${isDeep ? 0.14 : 0.2}) 0%, rgba(245, 230, 218, 0.12) 18%, rgba(255, 255, 255, 0.03) 44%, transparent 64%)`,
+        'linear-gradient(155deg, rgba(64, 46, 36, 0.92) 0%, rgba(41, 29, 22, 0.96) 65%, rgba(30, 21, 16, 0.98) 100%)',
+      ].join(', '),
+      backgroundColor: 'rgba(38, 27, 21, 0.94)',
+      color: '#fcf8f3',
+      borderColor: 'rgba(245, 230, 218, 0.24)',
+      backdropFilter: 'blur(28px) saturate(165%) contrast(104%)',
+      WebkitBackdropFilter: 'blur(28px) saturate(165%) contrast(104%)',
+      boxShadow: [
+        '0 30px 80px -12px rgba(0, 0, 0, 0.72)',
+        '0 0 36px -8px rgba(217, 197, 178, 0.16)',
+        'inset 0 1.5px 1px rgba(255, 255, 255, 0.34)',
+        'inset 1px 0 1px rgba(255, 255, 255, 0.14)',
+        'inset 0 -1px 1px rgba(0, 0, 0, 0.35)',
+      ].join(', '),
+    };
+  }
+
+  if (themeIsLight) {
+    const midCard = hexToRgba(themeColors.cardBg, isDeep ? 0.94 : 0.88, '#e4d4c5');
+    const baseLatte = hexToRgba(themeColors.wine, isDeep ? 0.96 : 0.9, '#d9c5b2');
+    const borderTint = hexToRgba(themeColors.cream, 0.18, '#2e2018');
+    return {
+      backgroundImage: [
+        'linear-gradient(125deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.18) 22%, rgba(255, 255, 255, 0.04) 48%, transparent 68%)',
+        `linear-gradient(155deg, ${midCard} 0%, ${baseLatte} 65%, ${hexToRgba(themeColors.wine, 0.95, '#d9c5b2')} 100%)`,
+      ].join(', '),
+      backgroundColor: hexToRgba(themeColors.wine, 0.9, '#d9c5b2'),
+      color: themeColors.cream,
+      borderColor: borderTint,
+      backdropFilter: 'blur(28px) saturate(140%) contrast(102%)',
+      WebkitBackdropFilter: 'blur(28px) saturate(140%) contrast(102%)',
+      boxShadow: [
+        '0 30px 80px -12px rgba(46, 32, 24, 0.38)',
+        '0 0 36px -8px rgba(255, 255, 255, 0.25)',
+        'inset 0 1.5px 1px rgba(255, 255, 255, 0.65)',
+        'inset 1px 0 1px rgba(255, 255, 255, 0.3)',
+        'inset 0 -1px 1px rgba(46, 32, 24, 0.12)',
+      ].join(', '),
+    };
+  }
+
+  const topHighlight = hexToRgba(themeColors.blush, isDeep ? 0.16 : 0.24, '#eed8c9');
+  const midCard = hexToRgba(themeColors.cardBg, isDeep ? 0.86 : 0.76, '#886451');
+  const deepWine = hexToRgba(themeColors.wine, isDeep ? 0.94 : 0.86, '#765848');
+  const borderTint = hexToRgba(themeColors.blush, isDeep ? 0.3 : 0.38, '#eed8c9');
+  const glowTint = hexToRgba(themeColors.blush, 0.16, '#eed8c9');
 
   return {
     backgroundImage: [
-      `linear-gradient(125deg, rgba(255, 255, 255, ${isDeep ? 0.16 : 0.24}) 0%, ${topHighlight} 18%, rgba(255, 255, 255, 0.03) 44%, transparent 64%)`,
-      `linear-gradient(155deg, ${midCard} 0%, ${deepWine} 62%, ${hexToRgba(themeColors.wine, isDeep ? 0.92 : 0.82)} 100%)`,
+      `linear-gradient(125deg, rgba(255, 255, 255, ${isDeep ? 0.14 : 0.22}) 0%, ${topHighlight} 18%, rgba(255, 255, 255, 0.03) 44%, transparent 64%)`,
+      `linear-gradient(155deg, ${midCard} 0%, ${deepWine} 62%, ${hexToRgba(themeColors.wine, isDeep ? 0.96 : 0.9, '#765848')} 100%)`,
     ].join(', '),
-    backgroundColor: hexToRgba(themeColors.wine, isDeep ? 0.78 : 0.62),
+    backgroundColor: hexToRgba(themeColors.wine, isDeep ? 0.88 : 0.78, '#765848'),
     color: themeColors.cream,
     borderColor: borderTint,
     backdropFilter: 'blur(28px) saturate(165%) contrast(104%)',
     WebkitBackdropFilter: 'blur(28px) saturate(165%) contrast(104%)',
     boxShadow: [
-      '0 30px 80px -12px rgba(0, 0, 0, 0.68)',
+      '0 30px 80px -12px rgba(0, 0, 0, 0.65)',
       `0 0 36px -8px ${glowTint}`,
       'inset 0 1.5px 1px rgba(255, 255, 255, 0.42)',
       'inset 1px 0 1px rgba(255, 255, 255, 0.16)',
-      'inset 0 -1px 1px rgba(0, 0, 0, 0.35)',
+      'inset 0 -1px 1px rgba(0, 0, 0, 0.3)',
     ].join(', '),
   };
 }

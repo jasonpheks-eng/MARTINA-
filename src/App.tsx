@@ -80,13 +80,16 @@ import {
   getImageStyleProps,
   getThemeGlassStyle,
   hexToRgba,
+  isLightHexColor,
   migrateHeroConfig,
   migrateLegacyBlogPosts,
   migrateLegacyGalleryItems,
   migrateSectionCopy,
+  migrateThemeColors,
   migrateUltraProducts,
   normalizeUltraProductPrice,
   resolveImageBgColor,
+  STUDIO_CLAY_PALETTE_VERSION,
   BG_IMAGE_URL,
   REFERENCE_IMAGE_PATH,
   type BlogPost,
@@ -194,7 +197,7 @@ export default function App() {
     initialCache.qualifierBullets || DEFAULT_STUDIO_FORMAT.qualifierBullets
   );
   const [themeColors, setThemeColors] = useState<ThemeColors>(
-    initialCache.themeColors || DEFAULT_STUDIO_FORMAT.themeColors
+    () => migrateThemeColors(initialCache.themeColors)
   );
 
   const [ultraProducts, setUltraProducts] = useState<UltraProduct[]>(
@@ -569,8 +572,9 @@ export default function App() {
           cachePatch.qualifierBullets = data.qualifierBullets;
         }
         if (data.themeColors) {
-          setThemeColors(data.themeColors);
-          cachePatch.themeColors = data.themeColors;
+          const migratedColors = migrateThemeColors(data.themeColors);
+          setThemeColors(migratedColors);
+          cachePatch.themeColors = migratedColors;
         }
         if (data.galleryFilter) {
           setGalleryFilter(data.galleryFilter);
@@ -941,7 +945,7 @@ export default function App() {
 
   return (
     <div
-      className="min-h-screen w-full font-hn selection:bg-[#ebd2d8] selection:text-[#3d111e] overflow-x-clip relative"
+      className="min-h-screen w-full font-hn selection:bg-[#eed8c9] selection:text-[#3a261c] overflow-x-clip relative"
       style={{ backgroundColor: themeColors.wine, color: themeColors.cream }}
     >
       {/* Toast Notification on Save / Sync */}
@@ -961,7 +965,10 @@ export default function App() {
       {/* ========================================================================= */}
       {/* SECTION 1: ULTRA PORTFOLIO HERO                                          */}
       {/* ========================================================================= */}
-      <section className="relative h-[100svh] w-full overflow-hidden bg-black font-hn text-cream select-none">
+      <section
+        className="relative h-[100svh] w-full overflow-hidden font-hn text-cream select-none"
+        style={{ backgroundColor: themeColors.wellnessBg }}
+      >
         {/* Background image */}
         {heroConfig.bgImage?.trim() && (() => {
           const bgStyled = getImageStyleProps(heroConfig.bgImageStyle, themeColors);
@@ -980,6 +987,15 @@ export default function App() {
             </div>
           );
         })()}
+
+        {/* Seamless Hero Bottom Transition into Lower Sections */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-[5] h-32 sm:h-44"
+          style={{
+            background: `linear-gradient(to top, ${themeColors.wellnessBg} 0%, ${hexToRgba(themeColors.wellnessBg, 0.72)} 34%, ${hexToRgba(themeColors.wellnessBg, 0.28)} 68%, transparent 100%)`,
+          }}
+        />
 
         {/* Marquee layer */}
         <div
@@ -1131,9 +1147,10 @@ export default function App() {
           />
 
           <div
-            className={`fixed top-0 right-0 bottom-0 z-40 w-[80%] max-w-sm bg-[#141414] px-8 py-10 flex flex-col justify-between text-cream shadow-2xl transition-transform duration-600 ease-[cubic-bezier(0.76,0,0.24,1)] ${
+            className={`fixed top-0 right-0 bottom-0 z-40 w-[80%] max-w-sm border-l px-8 py-10 flex flex-col justify-between shadow-2xl transition-transform duration-600 ease-[cubic-bezier(0.76,0,0.24,1)] ${
               isDrawerOpen ? 'translate-x-0' : 'translate-x-full'
             }`}
+            style={getThemeGlassStyle(themeColors, { darkness: 'deep', forceDarkGlass: true })}
           >
             <button
               type="button"
@@ -1192,8 +1209,14 @@ export default function App() {
         {/* EMBEDDED SECTION: WELLNESS JOURNEY — ANIMATED ICONS */}
         <section
           id="transformations"
-          className="px-4 sm:px-6 lg:px-16 py-14 sm:py-28 border-t relative overflow-hidden transition-colors duration-500"
-          style={{ backgroundColor: themeColors.wellnessBg, color: '#ffffff', borderColor: `${themeColors.cream}15` }}
+          className="px-4 sm:px-6 lg:px-16 py-14 sm:py-28 relative overflow-hidden transition-colors duration-500"
+          style={{
+            backgroundColor: themeColors.wellnessBg,
+            backgroundImage: isLightHexColor(themeColors.wellnessBg)
+              ? 'radial-gradient(ellipse 80% 65% at 50% 42%, rgba(255, 250, 245, 0.25) 0%, transparent 66%), linear-gradient(to bottom, rgba(46, 32, 24, 0.06) 0%, transparent 18%, rgba(46, 32, 24, 0.08) 100%)'
+              : 'radial-gradient(ellipse 82% 68% at 50% 44%, rgba(136, 100, 81, 0.26) 0%, transparent 66%), linear-gradient(to bottom, rgba(30, 20, 15, 0.06) 0%, transparent 20%, rgba(30, 20, 15, 0.14) 100%)',
+            color: themeColors.cream,
+          }}
         >
           {isCloudHydrating ? (
             <WellnessSectionSkeleton themeColors={themeColors} />
@@ -1203,10 +1226,10 @@ export default function App() {
                 <span className="text-[10px] sm:text-xs uppercase tracking-[0.3em] font-semibold mb-2 sm:mb-3 block" style={{ color: themeColors.wellnessIcon }}>
                   {sectionCopy.wellnessKicker}
                 </span>
-                <h2 className="text-3xl sm:text-6xl font-extrabold uppercase tracking-tight text-white mb-2.5 sm:mb-4">
+                <h2 className="text-3xl sm:text-6xl font-extrabold uppercase tracking-tight mb-2.5 sm:mb-4" style={{ color: themeColors.cream }}>
                   {sectionCopy.wellnessTitle}
                 </h2>
-                <p className="text-xs sm:text-sm max-w-xl mx-auto leading-relaxed font-light text-white/80">
+                <p className="text-xs sm:text-sm max-w-xl mx-auto leading-relaxed font-light" style={{ color: hexToRgba(themeColors.cream, 0.8) }}>
                   {sectionCopy.wellnessSubtitle}
                 </p>
               </div>
@@ -1231,7 +1254,7 @@ export default function App() {
                           color: themeColors.wellnessIcon,
                         }}
                       />
-                      <span className="label text-[11px] sm:text-sm" style={{ color: '#ffffff' }}>
+                      <span className="label text-[11px] sm:text-sm" style={{ color: themeColors.cream }}>
                         {node.label}
                       </span>
                     </div>
@@ -1249,7 +1272,18 @@ export default function App() {
         </section>
 
         {/* Picture Gallery Section */}
-        <section id="gallery" className="px-4 sm:px-6 lg:px-16 py-14 sm:py-28 border-t" style={{ backgroundColor: themeColors.wine, color: themeColors.cream, borderColor: `${themeColors.cream}10` }}>
+        <section
+          id="gallery"
+          className="px-4 sm:px-6 lg:px-16 py-14 sm:py-28 border-t"
+          style={{
+            backgroundColor: themeColors.wine,
+            backgroundImage: isLightHexColor(themeColors.wine)
+              ? 'radial-gradient(ellipse 82% 62% at 28% 28%, rgba(255, 250, 245, 0.14) 0%, transparent 62%), linear-gradient(rgba(46, 32, 24, 0.14), rgba(46, 32, 24, 0.16))'
+              : 'radial-gradient(ellipse 82% 62% at 28% 28%, rgba(238, 216, 201, 0.06) 0%, transparent 62%), linear-gradient(to bottom, rgba(28, 18, 13, 0.22) 0%, rgba(28, 18, 13, 0.18) 50%, rgba(28, 18, 13, 0.24) 100%)',
+            color: themeColors.cream,
+            borderColor: `${themeColors.cream}0d`,
+          }}
+        >
           {isCloudHydrating ? (
             <GallerySectionSkeleton themeColors={themeColors} galleryFilter={galleryFilter} />
           ) : (
@@ -1287,7 +1321,14 @@ export default function App() {
                           style={tileStyled.imgStyle as React.CSSProperties}
                         />
                       )}
-                      <div className="absolute inset-0 pointer-events-none" style={{ background: `linear-gradient(to top, ${themeColors.wine}ee 0%, transparent 70%)` }} />
+                      <div
+                        className="absolute inset-0 pointer-events-none"
+                        style={{
+                          background: isLightHexColor(themeColors.wine)
+                            ? 'linear-gradient(to top, rgba(36, 25, 19, 0.78) 0%, transparent 68%)'
+                            : `linear-gradient(to top, ${themeColors.wine}ee 0%, transparent 70%)`,
+                        }}
+                      />
 
                       <div className={`relative z-10 h-full flex flex-col ${posClass} w-full overflow-hidden`}>
                         {textAnimStyle === 'marquee' ? (
@@ -1300,19 +1341,19 @@ export default function App() {
                             </div>
                           </div>
                         ) : textAnimStyle === 'pulse' ? (
-                          <h3 className="font-extrabold uppercase tracking-tight leading-none drop-shadow-lg anim-pulse-glow text-base sm:text-2xl md:text-4xl" style={{ color: themeColors.cream }}>
+                          <h3 className="font-extrabold uppercase tracking-tight leading-none drop-shadow-lg anim-pulse-glow text-base sm:text-2xl md:text-4xl" style={{ color: isLightHexColor(themeColors.wine) ? '#fcf8f3' : themeColors.cream }}>
                             {item.title}
                           </h3>
                         ) : textAnimStyle === 'float' ? (
-                          <h3 className="font-extrabold uppercase tracking-tight leading-none drop-shadow-lg anim-float-drift text-base sm:text-2xl md:text-4xl" style={{ color: themeColors.cream }}>
+                          <h3 className="font-extrabold uppercase tracking-tight leading-none drop-shadow-lg anim-float-drift text-base sm:text-2xl md:text-4xl" style={{ color: isLightHexColor(themeColors.wine) ? '#fcf8f3' : themeColors.cream }}>
                             {item.title}
                           </h3>
                         ) : textAnimStyle === 'fadeUp' ? (
-                          <h3 className="font-extrabold uppercase tracking-tight leading-none drop-shadow-lg anim-fade-up text-base sm:text-2xl md:text-4xl" style={{ color: themeColors.cream }}>
+                          <h3 className="font-extrabold uppercase tracking-tight leading-none drop-shadow-lg anim-fade-up text-base sm:text-2xl md:text-4xl" style={{ color: isLightHexColor(themeColors.wine) ? '#fcf8f3' : themeColors.cream }}>
                             {item.title}
                           </h3>
                         ) : (
-                          <h3 className="font-extrabold uppercase tracking-tight leading-none drop-shadow-lg text-base sm:text-2xl md:text-4xl" style={{ color: themeColors.cream }}>
+                          <h3 className="font-extrabold uppercase tracking-tight leading-none drop-shadow-lg text-base sm:text-2xl md:text-4xl" style={{ color: isLightHexColor(themeColors.wine) ? '#fcf8f3' : themeColors.cream }}>
                             {item.title}
                           </h3>
                         )}
@@ -1339,7 +1380,14 @@ export default function App() {
         <section
           id="ultra-collection"
           className="px-4 sm:px-6 lg:px-16 py-14 sm:py-28 border-t overflow-x-clip"
-          style={{ backgroundColor: themeColors.wine, color: themeColors.cream, borderColor: `${themeColors.cream}10` }}
+          style={{
+            backgroundColor: themeColors.wine,
+            backgroundImage: isLightHexColor(themeColors.wine)
+              ? 'radial-gradient(ellipse 82% 62% at 72% 26%, rgba(255, 250, 245, 0.22) 0%, transparent 62%), linear-gradient(to bottom, rgba(46, 32, 24, 0.05) 0%, transparent 15%, rgba(46, 32, 24, 0.06) 100%)'
+              : 'radial-gradient(ellipse 82% 62% at 72% 26%, rgba(238, 216, 201, 0.12) 0%, transparent 62%), linear-gradient(to bottom, rgba(30, 20, 15, 0.14) 0%, transparent 15%, rgba(30, 20, 15, 0.16) 100%)',
+            color: themeColors.cream,
+            borderColor: `${themeColors.cream}0d`,
+          }}
         >
           {isCloudHydrating ? (
             <UltraCollectionSkeleton themeColors={themeColors} />
@@ -1430,7 +1478,6 @@ export default function App() {
               {ultraProducts.map((product, idx) => {
                 const prodStyled = getImageStyleProps(product.imageStyle, themeColors);
                 const isSecondaryScraperTile =
-                  product.image?.includes('ultra_scraper_arch') ||
                   product.image?.includes('ultra_scraper_solid');
                 const tileFitClass = product.imageStyle?.fit
                   ? product.imageStyle.fit === 'contain'
@@ -1473,23 +1520,22 @@ export default function App() {
                         openProductShowcase();
                       }
                     }}
-                    className="w-[84vw] sm:w-[360px] md:w-[390px] lg:w-[410px] shrink-0 snap-start group flex flex-col justify-between border overflow-hidden cursor-pointer shadow-2xl transition-[transform,border-color,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:border-[#ebd2d8]/45 focus:outline-none focus:ring-2 focus:ring-[#ebd2d8]/40"
-                    style={{ backgroundColor: `${themeColors.cardBg}60`, borderColor: `${themeColors.cream}18` }}
+                    className="w-[84vw] sm:w-[360px] md:w-[390px] lg:w-[410px] shrink-0 snap-start group flex flex-col justify-between border overflow-hidden cursor-pointer shadow-2xl transition-[transform,border-color,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:border-white/60 focus:outline-none focus:ring-2 focus:ring-white/40"
+                    style={{ backgroundColor: `${themeColors.cardBg}80`, borderColor: `${themeColors.cream}18` }}
                   >
                     <div>
                       <div
                         className="relative aspect-[4/5] sm:aspect-square overflow-hidden border-b flex items-center justify-center"
                         style={{
                           borderColor: `${themeColors.cream}15`,
-                          backgroundColor:
-                            prodStyled.containerBg ||
-                            (isSecondaryScraperTile ? '#eae6e6' : '#f2efeb'),
+                          backgroundColor: prodStyled.containerBg || '#ffffff',
                         }}
                       >
                         {product.image?.trim() && (
                           <SkeletonImage
                             src={product.image}
                             alt={product.title}
+                            referrerPolicy="no-referrer"
                             className={`w-full h-full transition-transform duration-700 ease-out group-hover:scale-105 ${tileFitClass} ${prodStyled.roundedClass}`}
                             style={prodStyled.imgStyle as React.CSSProperties}
                           />
@@ -1497,7 +1543,7 @@ export default function App() {
                         {allPhotos.length > 1 && (
                           <div className="absolute top-3.5 right-3.5 z-10">
                             <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-wider font-semibold px-2.5 py-1 bg-black/65 backdrop-blur-md text-white border border-white/15">
-                              <ImageIcon size={11} className="text-[#ebd2d8]" />
+                              <ImageIcon size={11} className="text-[#f5e6da]" />
                               <span>{allPhotos.length} Photos</span>
                             </span>
                           </div>
@@ -1571,7 +1617,17 @@ export default function App() {
         </section>
 
         {/* Footer */}
-        <footer className="px-4 sm:px-6 lg:px-16 py-8 sm:py-12 border-t text-[11px] sm:text-xs" style={{ backgroundColor: '#1c060e', color: `${themeColors.cream}88`, borderColor: `${themeColors.cream}10` }}>
+        <footer
+          className="px-4 sm:px-6 lg:px-16 py-8 sm:py-12 border-t text-[11px] sm:text-xs"
+          style={{
+            backgroundColor: themeColors.wine,
+            backgroundImage: isLightHexColor(themeColors.wine)
+              ? 'linear-gradient(rgba(46, 32, 24, 0.08), rgba(46, 32, 24, 0.08))'
+              : 'linear-gradient(to bottom, rgba(30, 20, 15, 0.24), rgba(24, 16, 12, 0.36))',
+            color: `${themeColors.cream}cc`,
+            borderColor: `${themeColors.cream}12`,
+          }}
+        >
           <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 sm:gap-6 text-center md:text-left">
             <div>
               <span>Boutique Reformer &amp; Private Coaching Studio</span>
@@ -1605,7 +1661,7 @@ export default function App() {
           <div
             onClick={(e) => e.stopPropagation()}
             className="relative w-full max-w-sm rounded-3xl border p-6 sm:p-7 overflow-hidden animate-in fade-in zoom-in-95 duration-200"
-            style={getThemeGlassStyle(themeColors)}
+            style={getThemeGlassStyle(themeColors, { forceDarkGlass: true })}
           >
             <div
               aria-hidden="true"
@@ -1923,10 +1979,11 @@ export default function App() {
                 type="button"
                 onClick={closeProductModal}
                 aria-label="Close product details"
-                className="absolute top-3.5 right-3.5 z-20 p-2 rounded-full backdrop-blur-md text-white border cursor-pointer transition-all hover:scale-105"
+                className="absolute top-3.5 right-3.5 z-20 p-2 rounded-full backdrop-blur-md border cursor-pointer transition-all hover:scale-105"
                 style={{
-                  backgroundColor: hexToRgba(themeColors.wine, 0.55),
-                  borderColor: hexToRgba(themeColors.blush, 0.35),
+                  backgroundColor: hexToRgba(themeColors.cardBg, 0.72),
+                  borderColor: hexToRgba(themeColors.cream, 0.24),
+                  color: themeColors.cream,
                 }}
               >
                 <X size={18} />
@@ -1936,11 +1993,19 @@ export default function App() {
               <div
                 className="md:col-span-6 p-4 sm:p-6 flex flex-col gap-3.5 border-b md:border-b-0 md:border-r backdrop-blur-md"
                 style={{
-                  backgroundColor: hexToRgba(themeColors.wine, 0.45),
-                  borderColor: hexToRgba(themeColors.blush, 0.2),
+                  backgroundColor: hexToRgba(themeColors.cardBg, 0.55),
+                  borderColor: hexToRgba(themeColors.cream, 0.16),
                 }}
               >
-                <div className="relative h-72 sm:h-96 bg-black overflow-hidden border" style={{ borderColor: `${themeColors.cream}18` }}>
+                <div
+                  className="relative h-72 sm:h-96 bg-white overflow-hidden border"
+                  style={{
+                    borderColor: `${themeColors.cream}18`,
+                    backgroundColor:
+                      getImageStyleProps(selectedProduct.imageStyle, themeColors).containerBg ||
+                      '#ffffff',
+                  }}
+                >
                   {activePhoto && (
                     <SkeletonImage
                       src={activePhoto}
@@ -1966,7 +2031,7 @@ export default function App() {
                       >
                         <ChevronRight size={16} />
                       </button>
-                      <span className="absolute bottom-3 right-3 px-2.5 py-1 bg-black/70 text-[10px] font-bold uppercase tracking-widest text-[#ebd2d8] border border-white/10">
+                      <span className="absolute bottom-3 right-3 px-2.5 py-1 bg-black/70 text-[10px] font-bold uppercase tracking-widest border border-white/10 text-[#f5e6da]">
                         {safeIdx + 1} / {gallery.length}
                       </span>
                     </>
@@ -1986,8 +2051,8 @@ export default function App() {
                             key={idx}
                             type="button"
                             onClick={() => setActiveProductImageIdx(idx)}
-                            className={`relative w-16 h-16 overflow-hidden border transition-all cursor-pointer ${
-                              isActive ? 'ring-2 ring-[#ebd2d8] opacity-100 scale-105' : 'opacity-60 hover:opacity-100'
+                            className={`relative w-16 h-16 bg-white overflow-hidden border transition-all cursor-pointer ${
+                              isActive ? 'ring-2 ring-white/80 opacity-100 scale-105' : 'opacity-60 hover:opacity-100'
                             }`}
                             style={{ borderColor: isActive ? themeColors.blush : `${themeColors.cream}25` }}
                           >
@@ -2109,7 +2174,11 @@ export default function App() {
                             value={checkoutCustomer.name}
                             onChange={(e) => setCheckoutCustomer({ ...checkoutCustomer, name: e.target.value })}
                             placeholder="Full name"
-                            className="w-full px-3.5 py-2.5 bg-black/35 border border-white/15 text-xs text-white focus:outline-none focus:border-[#ebd2d8]"
+                            className={
+                              isLightHexColor(themeColors.wine)
+                                ? 'w-full px-3.5 py-2.5 bg-white/80 border border-[#2e2018]/20 text-xs text-[#2e2018] placeholder-[#2e2018]/45 focus:outline-none focus:border-[#6e4e3a]'
+                                : 'w-full px-3.5 py-2.5 bg-black/35 border border-white/15 text-xs text-white focus:outline-none focus:border-[#ebd2d8]'
+                            }
                           />
                         </div>
                         <div>
@@ -2119,7 +2188,11 @@ export default function App() {
                             value={checkoutCustomer.contact}
                             onChange={(e) => setCheckoutCustomer({ ...checkoutCustomer, contact: e.target.value })}
                             placeholder="Email or WhatsApp number"
-                            className="w-full px-3.5 py-2.5 bg-black/35 border border-white/15 text-xs text-white focus:outline-none focus:border-[#ebd2d8]"
+                            className={
+                              isLightHexColor(themeColors.wine)
+                                ? 'w-full px-3.5 py-2.5 bg-white/80 border border-[#2e2018]/20 text-xs text-[#2e2018] placeholder-[#2e2018]/45 focus:outline-none focus:border-[#6e4e3a]'
+                                : 'w-full px-3.5 py-2.5 bg-black/35 border border-white/15 text-xs text-white focus:outline-none focus:border-[#ebd2d8]'
+                            }
                           />
                         </div>
                         <div>
@@ -2129,13 +2202,21 @@ export default function App() {
                             value={checkoutCustomer.note}
                             onChange={(e) => setCheckoutCustomer({ ...checkoutCustomer, note: e.target.value })}
                             placeholder="Studio pickup or shipping address note"
-                            className="w-full px-3.5 py-2.5 bg-black/35 border border-white/15 text-xs text-white focus:outline-none focus:border-[#ebd2d8]"
+                            className={
+                              isLightHexColor(themeColors.wine)
+                                ? 'w-full px-3.5 py-2.5 bg-white/80 border border-[#2e2018]/20 text-xs text-[#2e2018] placeholder-[#2e2018]/45 focus:outline-none focus:border-[#6e4e3a]'
+                                : 'w-full px-3.5 py-2.5 bg-black/35 border border-white/15 text-xs text-white focus:outline-none focus:border-[#ebd2d8]'
+                            }
                           />
                         </div>
                       </div>
 
                       {isProductOrderConfirmed && (
-                        <div className="p-3 bg-[#25D366]/15 border border-[#25D366]/40 text-xs text-[#d6ffe4] flex items-start gap-2">
+                        <div
+                          className={`p-3 bg-[#25D366]/15 border border-[#25D366]/40 text-xs flex items-start gap-2 ${
+                            isLightHexColor(themeColors.wine) ? 'text-[#14532d]' : 'text-[#d6ffe4]'
+                          }`}
+                        >
                           <CheckCircle2 size={16} className="text-[#25D366] shrink-0 mt-0.5" />
                           <span>Order summary opened for WhatsApp checkout. Thank you for choosing ULTRA!</span>
                         </div>
@@ -2168,13 +2249,15 @@ export default function App() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-lg">
           <div
             className="relative w-full max-w-5xl h-[100dvh] sm:h-auto sm:max-h-[92vh] rounded-none sm:rounded-3xl overflow-hidden flex flex-col border-0 sm:border"
-            style={getThemeGlassStyle(themeColors, { darkness: 'deep' })}
+            style={getThemeGlassStyle(themeColors, { darkness: 'deep', forceDarkGlass: true })}
           >
             {/* Header */}
             <div
               className="px-4 py-3.5 sm:px-8 sm:py-5 border-b flex flex-wrap items-center justify-between gap-3 backdrop-blur-md"
               style={{
-                backgroundColor: hexToRgba(themeColors.wine, 0.55),
+                backgroundColor: isLightHexColor(themeColors.wine)
+                  ? 'rgba(34, 24, 18, 0.65)'
+                  : hexToRgba(themeColors.wine, 0.55),
                 borderColor: hexToRgba(themeColors.blush, 0.2),
               }}
             >
@@ -3395,12 +3478,15 @@ export default function App() {
 
                   <div>
                     <h4 className="text-sm font-bold uppercase tracking-wider text-white mb-1">Theme Colors &amp; Preset Palettes</h4>
-                    <p className="text-xs text-white/60">Choose from 10 curated editorial palettes or customize individual section and icon colors.</p>
+                    <p className="text-xs text-white/60">Choose from curated editorial palettes or customize individual section and icon colors.</p>
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
                     {[
-                      { name: 'Wine & Sage', wine: '#3d111e', blush: '#ebd2d8', cardBg: '#52192b', cream: '#efeee9', wellnessBg: '#637341', wellnessIcon: '#d1dee7' },
+                      { name: 'Studio Clay', wine: '#785948', blush: '#eed8c9', cardBg: '#886451', cream: '#f8f1ec', wellnessBg: '#694C3D', wellnessIcon: '#f0d8c8' },
+                      { name: 'Light Oat Latte', wine: '#dac6b3', blush: '#6e4e3a', cardBg: '#e4d4c5', cream: '#2e2018', wellnessBg: '#cebaa7', wellnessIcon: '#3d2a1f' },
+                      { name: 'Warm Cashmere', wine: '#7d6251', blush: '#f5e6da', cardBg: '#8f7361', cream: '#fcf8f3', wellnessBg: '#886e5c', wellnessIcon: '#fbf0e6' },
+                      { name: 'Wine & Sage', wine: '#3f1220', blush: '#ebd2d8', cardBg: '#52192b', cream: '#efeee9', wellnessBg: '#637341', wellnessIcon: '#d1dee7' },
                       { name: 'Obsidian & Gold', wine: '#0f0f0f', blush: '#d4af37', cardBg: '#1a1a1a', cream: '#fcfbfa', wellnessBg: '#1c2419', wellnessIcon: '#e5c158' },
                       { name: 'Nordic Sage', wine: '#2f3e35', blush: '#a3b19a', cardBg: '#3a4d40', cream: '#f4f6f4', wellnessBg: '#243329', wellnessIcon: '#c1d0c4' },
                       { name: 'Navy & Copper', wine: '#0b1329', blush: '#b87333', cardBg: '#131f3d', cream: '#ffffff', wellnessBg: '#142838', wellnessIcon: '#e8a87c' },
@@ -3421,6 +3507,7 @@ export default function App() {
                             cream: preset.cream,
                             wellnessBg: preset.wellnessBg,
                             wellnessIcon: preset.wellnessIcon,
+                            paletteVersion: STUDIO_CLAY_PALETTE_VERSION,
                           })
                         }
                         className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between h-24 ${
@@ -3452,7 +3539,7 @@ export default function App() {
                         <input
                           type="color"
                           value={draftThemeColors.wine}
-                          onChange={(e) => setDraftThemeColors({ ...draftThemeColors, wine: e.target.value })}
+                          onChange={(e) => setDraftThemeColors({ ...draftThemeColors, wine: e.target.value, paletteVersion: STUDIO_CLAY_PALETTE_VERSION })}
                           className="w-8 h-8 rounded-md cursor-pointer bg-transparent border-0"
                         />
                       </div>
@@ -3465,7 +3552,7 @@ export default function App() {
                         <input
                           type="color"
                           value={draftThemeColors.blush}
-                          onChange={(e) => setDraftThemeColors({ ...draftThemeColors, blush: e.target.value })}
+                          onChange={(e) => setDraftThemeColors({ ...draftThemeColors, blush: e.target.value, paletteVersion: STUDIO_CLAY_PALETTE_VERSION })}
                           className="w-8 h-8 rounded-md cursor-pointer bg-transparent border-0"
                         />
                       </div>
@@ -3478,7 +3565,7 @@ export default function App() {
                         <input
                           type="color"
                           value={draftThemeColors.wellnessBg}
-                          onChange={(e) => setDraftThemeColors({ ...draftThemeColors, wellnessBg: e.target.value })}
+                          onChange={(e) => setDraftThemeColors({ ...draftThemeColors, wellnessBg: e.target.value, paletteVersion: STUDIO_CLAY_PALETTE_VERSION })}
                           className="w-8 h-8 rounded-md cursor-pointer bg-transparent border-0"
                         />
                       </div>
@@ -3491,7 +3578,7 @@ export default function App() {
                         <input
                           type="color"
                           value={draftThemeColors.wellnessIcon}
-                          onChange={(e) => setDraftThemeColors({ ...draftThemeColors, wellnessIcon: e.target.value })}
+                          onChange={(e) => setDraftThemeColors({ ...draftThemeColors, wellnessIcon: e.target.value, paletteVersion: STUDIO_CLAY_PALETTE_VERSION })}
                           className="w-8 h-8 rounded-md cursor-pointer bg-transparent border-0"
                         />
                       </div>
@@ -3504,7 +3591,7 @@ export default function App() {
                         <input
                           type="color"
                           value={draftThemeColors.cardBg}
-                          onChange={(e) => setDraftThemeColors({ ...draftThemeColors, cardBg: e.target.value })}
+                          onChange={(e) => setDraftThemeColors({ ...draftThemeColors, cardBg: e.target.value, paletteVersion: STUDIO_CLAY_PALETTE_VERSION })}
                           className="w-8 h-8 rounded-md cursor-pointer bg-transparent border-0"
                         />
                       </div>
@@ -3517,7 +3604,7 @@ export default function App() {
                         <input
                           type="color"
                           value={draftThemeColors.cream}
-                          onChange={(e) => setDraftThemeColors({ ...draftThemeColors, cream: e.target.value })}
+                          onChange={(e) => setDraftThemeColors({ ...draftThemeColors, cream: e.target.value, paletteVersion: STUDIO_CLAY_PALETTE_VERSION })}
                           className="w-8 h-8 rounded-md cursor-pointer bg-transparent border-0"
                         />
                       </div>
@@ -3889,7 +3976,9 @@ export default function App() {
             <div
               className="px-4 py-3 sm:px-8 sm:py-4 border-t flex items-center justify-between gap-3 backdrop-blur-md"
               style={{
-                backgroundColor: hexToRgba(themeColors.wine, 0.55),
+                backgroundColor: isLightHexColor(themeColors.wine)
+                  ? 'rgba(34, 24, 18, 0.65)'
+                  : hexToRgba(themeColors.wine, 0.55),
                 borderColor: hexToRgba(themeColors.blush, 0.2),
               }}
             >
@@ -3926,15 +4015,15 @@ export default function App() {
       {/* 1:1 CONSULTATION BOOKING MODAL */}
       {isBookingOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-md">
-          <div className="relative w-full max-w-xl max-h-[90dvh] overflow-y-auto bg-[#f6f1ea] text-[#3d111e] rounded-2xl sm:rounded-3xl shadow-2xl p-5 sm:p-10">
-            <button onClick={() => setIsBookingOpen(false)} className="absolute top-4 right-4 sm:top-6 sm:right-6 p-2 rounded-full bg-[#3d111e]/5 text-[#3d111e] hover:bg-[#3d111e]/10 cursor-pointer">
+          <div className="relative w-full max-w-xl max-h-[90dvh] overflow-y-auto bg-[#f6f1ea] text-[#4f3a2e] rounded-2xl sm:rounded-3xl shadow-2xl p-5 sm:p-10">
+            <button onClick={() => setIsBookingOpen(false)} className="absolute top-4 right-4 sm:top-6 sm:right-6 p-2 rounded-full bg-[#4f3a2e]/5 text-[#4f3a2e] hover:bg-[#4f3a2e]/10 cursor-pointer">
               <X size={18} />
             </button>
             {!isSubmitted ? (
               <form onSubmit={handleBookingSubmit} className="space-y-4 sm:space-y-6">
                 <div className="pr-8">
-                  <span className="text-[10px] sm:text-xs uppercase tracking-[0.2em] text-[#3d111e]/60 font-semibold block mb-1">Step {bookingStep} of 2</span>
-                  <h3 className="text-xl sm:text-2xl font-extrabold uppercase tracking-tight text-[#3d111e]">
+                  <span className="text-[10px] sm:text-xs uppercase tracking-[0.2em] text-[#4f3a2e]/65 font-semibold block mb-1">Step {bookingStep} of 2</span>
+                  <h3 className="text-xl sm:text-2xl font-extrabold uppercase tracking-tight text-[#4f3a2e]">
                     {bookingStep === 1 ? 'Select Your Session Type' : 'Client Intake & Schedule'}
                   </h3>
                 </div>
@@ -3944,16 +4033,50 @@ export default function App() {
                       { title: 'Reformer 1:1 Elite Container', desc: '60 minutes private reformer session.', price: '$150 / session' },
                       { title: 'Posture & Core Sculpt', desc: 'Targeted spine decompression & stability.', price: '$175 / session' },
                       { title: 'Milestone Preparation Container', desc: 'Intensive 4-week private coaching block.', price: '$650 / package' },
-                    ].map((item) => (
-                      <div key={item.title} onClick={() => setSelectedSession(item.title)} className={`p-3.5 sm:p-4 rounded-xl sm:rounded-2xl border cursor-pointer ${selectedSession === item.title ? 'bg-[#ebd2d8] border-[#3d111e]' : 'bg-white/80 border-[#3d111e]/10'}`}>
-                        <div className="flex items-center justify-between gap-2 mb-1">
-                          <span className="font-bold text-xs sm:text-sm">{item.title}</span>
-                          <span className="text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-full bg-[#3d111e] text-[#efeee9] shrink-0">{item.price}</span>
+                    ].map((item) => {
+                      const isSelected = selectedSession === item.title;
+                      return (
+                        <div
+                          key={item.title}
+                          onClick={() => setSelectedSession(item.title)}
+                          className={`p-3.5 sm:p-4 rounded-xl sm:rounded-2xl border cursor-pointer transition-colors ${
+                            isSelected ? '' : 'bg-white/80 border-[#4f3a2e]/10'
+                          }`}
+                          style={
+                            isSelected
+                              ? isLightHexColor(themeColors.wine)
+                                ? { backgroundColor: hexToRgba(themeColors.blush, 0.14), borderColor: themeColors.blush }
+                                : { backgroundColor: themeColors.blush, borderColor: themeColors.wine }
+                              : undefined
+                          }
+                        >
+                          <div className="flex items-center justify-between gap-2 mb-1">
+                            <span className="font-bold text-xs sm:text-sm">{item.title}</span>
+                            <span
+                              className="text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-full shrink-0"
+                              style={
+                                isLightHexColor(themeColors.wine)
+                                  ? { backgroundColor: themeColors.blush, color: '#fcf8f3' }
+                                  : { backgroundColor: themeColors.wine, color: themeColors.cream }
+                              }
+                            >
+                              {item.price}
+                            </span>
+                          </div>
+                          <p className="text-[11px] sm:text-xs text-[#4f3a2e]/70">{item.desc}</p>
                         </div>
-                        <p className="text-[11px] sm:text-xs text-[#3d111e]/70">{item.desc}</p>
-                      </div>
-                    ))}
-                    <button type="button" onClick={() => setBookingStep(2)} className="w-full mt-3 sm:mt-4 py-3.5 sm:py-4 rounded-full bg-[#3d111e] text-[#efeee9] text-xs font-bold tracking-widest uppercase shadow-lg cursor-pointer">
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => setBookingStep(2)}
+                      className="w-full mt-3 sm:mt-4 py-3.5 sm:py-4 rounded-full text-xs font-bold tracking-widest uppercase shadow-lg cursor-pointer"
+                      style={
+                        isLightHexColor(themeColors.wine)
+                          ? { backgroundColor: themeColors.blush, color: '#fcf8f3' }
+                          : { backgroundColor: themeColors.wine, color: themeColors.cream }
+                      }
+                    >
                       Continue to Schedule
                     </button>
                   </div>
@@ -3961,27 +4084,56 @@ export default function App() {
                   <div className="space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                       <div>
-                        <label className="block text-xs font-bold uppercase mb-1 text-[#3d111e]/80">Full Name</label>
-                        <input type="text" required value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} placeholder="ULTRA Client" className="w-full px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-white border border-[#3d111e]/15 text-sm" />
+                        <label className="block text-xs font-bold uppercase mb-1 text-[#4f3a2e]/80">Full Name</label>
+                        <input type="text" required value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} placeholder="ULTRA Client" className="w-full px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-white border border-[#4f3a2e]/15 text-sm" />
                       </div>
                       <div>
-                        <label className="block text-xs font-bold uppercase mb-1 text-[#3d111e]/80">Email Address</label>
-                        <input type="email" required value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} placeholder="ultra@example.com" className="w-full px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-white border border-[#3d111e]/15 text-sm" />
+                        <label className="block text-xs font-bold uppercase mb-1 text-[#4f3a2e]/80">Email Address</label>
+                        <input type="email" required value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} placeholder="ultra@example.com" className="w-full px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-white border border-[#4f3a2e]/15 text-sm" />
                       </div>
                     </div>
                     <div className="flex items-center gap-2.5 sm:gap-3 pt-2">
-                      <button type="button" onClick={() => setBookingStep(1)} className="px-5 py-3.5 sm:px-6 sm:py-4 rounded-full bg-white border border-[#3d111e]/20 text-[#3d111e] text-xs font-bold uppercase cursor-pointer">Back</button>
-                      <button type="submit" className="flex-1 py-3.5 sm:py-4 rounded-full bg-[#3d111e] text-[#efeee9] text-xs font-bold uppercase shadow-lg cursor-pointer">Confirm Request</button>
+                      <button type="button" onClick={() => setBookingStep(1)} className="px-5 py-3.5 sm:px-6 sm:py-4 rounded-full bg-white border border-[#4f3a2e]/20 text-[#4f3a2e] text-xs font-bold uppercase cursor-pointer">Back</button>
+                      <button
+                        type="submit"
+                        className="flex-1 py-3.5 sm:py-4 rounded-full text-xs font-bold uppercase shadow-lg cursor-pointer"
+                        style={
+                          isLightHexColor(themeColors.wine)
+                            ? { backgroundColor: themeColors.blush, color: '#fcf8f3' }
+                            : { backgroundColor: themeColors.wine, color: themeColors.cream }
+                        }
+                      >
+                        Confirm Request
+                      </button>
                     </div>
                   </div>
                 )}
               </form>
             ) : (
               <div className="text-center py-6 sm:py-8 space-y-4 sm:space-y-6">
-                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#3d111e] text-[#efeee9] flex items-center justify-center mx-auto text-xl sm:text-2xl shadow-xl">✓</div>
-                <h3 className="text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-[#3d111e]">We'll See You in Studio</h3>
-                <p className="text-xs sm:text-sm text-[#3d111e]/80 max-w-sm mx-auto">Thank you, {formData.name}. Your consultation for {selectedSession} on {formData.date} at {formData.time} has been reserved.</p>
-                <button onClick={() => setIsBookingOpen(false)} className="w-full sm:w-auto px-8 py-3.5 sm:py-4 rounded-full bg-[#3d111e] text-[#efeee9] text-xs font-bold uppercase shadow-lg cursor-pointer">Return to Portfolio</button>
+                <div
+                  className="w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center mx-auto text-xl sm:text-2xl shadow-xl"
+                  style={
+                    isLightHexColor(themeColors.wine)
+                      ? { backgroundColor: themeColors.blush, color: '#fcf8f3' }
+                      : { backgroundColor: themeColors.wine, color: themeColors.cream }
+                  }
+                >
+                  ✓
+                </div>
+                <h3 className="text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-[#4f3a2e]">We'll See You in Studio</h3>
+                <p className="text-xs sm:text-sm text-[#4f3a2e]/80 max-w-sm mx-auto">Thank you, {formData.name}. Your consultation for {selectedSession} on {formData.date} at {formData.time} has been reserved.</p>
+                <button
+                  onClick={() => setIsBookingOpen(false)}
+                  className="w-full sm:w-auto px-8 py-3.5 sm:py-4 rounded-full text-xs font-bold uppercase shadow-lg cursor-pointer"
+                  style={
+                    isLightHexColor(themeColors.wine)
+                      ? { backgroundColor: themeColors.blush, color: '#fcf8f3' }
+                      : { backgroundColor: themeColors.wine, color: themeColors.cream }
+                  }
+                >
+                  Return to Portfolio
+                </button>
               </div>
             )}
           </div>

@@ -15,6 +15,7 @@ import {
 import {
   calculateReadTime,
   getImageStyleProps,
+  isLightHexColor,
   type BlogPost,
   type ImageStyleConfig,
   type SectionCopyConfig,
@@ -620,8 +621,11 @@ export function JournalSection({
         className="px-4 sm:px-6 lg:px-16 py-14 sm:py-28 border-t overflow-x-clip"
         style={{
           backgroundColor: themeColors.wine,
+          backgroundImage: isLightHexColor(themeColors.wine)
+            ? 'radial-gradient(ellipse 82% 62% at 24% 24%, rgba(255, 250, 245, 0.14) 0%, transparent 62%), linear-gradient(rgba(46, 32, 24, 0.14), rgba(46, 32, 24, 0.16))'
+            : 'radial-gradient(ellipse 82% 62% at 24% 24%, rgba(238, 216, 201, 0.06) 0%, transparent 62%), linear-gradient(to bottom, rgba(28, 18, 13, 0.22) 0%, rgba(28, 18, 13, 0.18) 50%, rgba(28, 18, 13, 0.24) 100%)',
           color: themeColors.cream,
-          borderColor: `${themeColors.cream}10`,
+          borderColor: `${themeColors.cream}0d`,
         }}
       >
         <div className="max-w-6xl mx-auto">
@@ -792,23 +796,26 @@ export function JournalSection({
                         if (dragStateRef.current.moved) return;
                         onSelectPost(post);
                       }}
-                      className={`group shrink-0 snap-start flex flex-col justify-between rounded-none border overflow-hidden p-4 sm:p-7 transition-[transform,opacity,border-color] duration-500 ease-out shadow-2xl hover:-translate-y-1 hover:border-[#ebd2d8]/45 cursor-pointer w-[82vw] sm:w-[400px] lg:w-[445px] ${
+                      className={`group shrink-0 snap-start flex flex-col justify-between rounded-none border overflow-hidden p-4 sm:p-7 transition-[transform,opacity,border-color,box-shadow] duration-500 ease-out shadow-2xl hover:-translate-y-1 hover:border-white/60 cursor-pointer w-[82vw] sm:w-[400px] lg:w-[445px] ${
                         sectionInView
                           ? 'opacity-100 translate-y-0'
                           : 'opacity-0 translate-y-8'
                       }`}
                       style={{
-                        backgroundColor: `${themeColors.cardBg}55`,
+                        backgroundColor: '#483024',
+                        backgroundImage:
+                          'linear-gradient(160deg, rgba(84, 57, 43, 0.96) 0%, rgba(56, 37, 28, 0.98) 100%)',
                         borderColor: post.featured
-                          ? `${themeColors.blush}35`
-                          : `${themeColors.cream}16`,
+                          ? 'rgba(255, 255, 255, 0.28)'
+                          : 'rgba(255, 255, 255, 0.16)',
+                        color: '#ffffff',
                         transitionDelay: `${Math.min(idx * 80, 320)}ms`,
                       }}
                     >
                       <div>
                         <div
                           className="relative h-56 sm:h-72 rounded-none overflow-hidden mb-4 sm:mb-6 bg-black border"
-                          style={{ borderColor: `${themeColors.cream}15` }}
+                          style={{ borderColor: 'rgba(255, 255, 255, 0.16)' }}
                         >
                           <JournalCardMedia
                             photos={allPostPhotos}
@@ -820,32 +827,32 @@ export function JournalSection({
                           <div
                             className="absolute inset-0 pointer-events-none"
                             style={{
-                              background: `linear-gradient(to top, ${themeColors.wine}dd, transparent 62%)`,
+                              background: 'linear-gradient(to top, rgba(44, 29, 22, 0.88), transparent 62%)',
                             }}
                           />
                           {postPillar.hasPillarOrIcon && (
                             <div
                               className="absolute top-3 left-3 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 backdrop-blur-md border"
                               style={{
-                                backgroundColor: `${themeColors.wine}cc`,
-                                borderColor: `${themeColors.blush}35`,
+                                backgroundColor: 'rgba(46, 30, 23, 0.88)',
+                                borderColor: 'rgba(255, 255, 255, 0.24)',
                               }}
                             >
                               <PostPillarIcon
                                 size={13}
-                                style={{ color: themeColors.wellnessIcon }}
+                                style={{ color: '#ffffff' }}
                               />
                               <span
                                 className="text-[10px] uppercase tracking-[0.18em] font-bold"
-                                style={{ color: themeColors.blush }}
+                                style={{ color: '#ffffff' }}
                               >
                                 {post.featured ? `Featured · ${postPillar.pillarBadgeLabel}` : postPillar.pillarBadgeLabel}
                               </span>
                             </div>
                           )}
                           {allPostPhotos.length > 1 && (
-                            <div className="absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 bg-black/65 backdrop-blur-md border border-white/15 text-white">
-                              <ImageIcon size={12} className="text-[#ebd2d8]" />
+                            <div className="absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 bg-black/65 backdrop-blur-md border border-white/20 text-white">
+                              <ImageIcon size={12} className="text-white" />
                               <span className="text-[10px] uppercase tracking-wider font-bold">
                                 {allPostPhotos.length} Photos
                               </span>
@@ -854,16 +861,14 @@ export function JournalSection({
                         </div>
 
                         <h3
-                          className="text-lg sm:text-2xl font-extrabold uppercase tracking-tight mb-2 sm:mb-2.5 leading-snug text-balance"
-                          style={{ color: themeColors.cream }}
+                          className="text-lg sm:text-2xl font-extrabold uppercase tracking-tight mb-2 sm:mb-2.5 leading-snug text-balance text-white"
                         >
                           {post.title}
                         </h3>
 
                         {post.subtitle && (
                           <p
-                            className="font-serif italic text-xs sm:text-sm mb-3"
-                            style={{ color: themeColors.blush }}
+                            className="font-serif italic text-xs sm:text-sm mb-3 text-white/95"
                           >
                             {post.subtitle}
                           </p>
@@ -873,32 +878,30 @@ export function JournalSection({
                           <div
                             className="mb-3.5 p-2.5 border flex items-start gap-2.5"
                             style={{
-                              backgroundColor: `${themeColors.wine}75`,
-                              borderColor: `${themeColors.blush}25`,
+                              backgroundColor: 'rgba(38, 25, 19, 0.56)',
+                              borderColor: 'rgba(255, 255, 255, 0.16)',
                             }}
                           >
                             <div
                               className="w-8 h-8 flex items-center justify-center shrink-0 border"
                               style={{
-                                backgroundColor: `${themeColors.wellnessBg}a6`,
-                                borderColor: `${themeColors.wellnessIcon}35`,
+                                backgroundColor: 'rgba(56, 37, 28, 0.85)',
+                                borderColor: 'rgba(255, 255, 255, 0.24)',
                               }}
                             >
                               <PostPillarIcon
                                 size={16}
-                                style={{ color: themeColors.wellnessIcon }}
+                                style={{ color: '#ffffff' }}
                               />
                             </div>
                             <div className="min-w-0">
                               <span
-                                className="block text-[10px] uppercase tracking-[0.18em] font-bold"
-                                style={{ color: themeColors.blush }}
+                                className="block text-[10px] uppercase tracking-[0.18em] font-bold text-white"
                               >
                                 {postPillar.pillarBadgeLabel} &bull; {postPillar.iconLabel} Icon
                               </span>
                               <p
-                                className="text-[11px] leading-snug mt-0.5 line-clamp-2"
-                                style={{ color: `${themeColors.cream}e0` }}
+                                className="text-[11px] leading-snug mt-0.5 line-clamp-2 text-white/90"
                               >
                                 {postPillar.meaningText}
                               </p>
@@ -907,8 +910,7 @@ export function JournalSection({
                         )}
 
                         <p
-                          className="text-xs sm:text-sm leading-relaxed mb-4 sm:mb-6"
-                          style={{ color: `${themeColors.cream}cc` }}
+                          className="text-xs sm:text-sm leading-relaxed mb-4 sm:mb-6 text-white/95"
                         >
                           {post.excerpt}
                         </p>
@@ -916,17 +918,15 @@ export function JournalSection({
 
                       <div
                         className="pt-3 border-t flex items-center justify-between gap-3"
-                        style={{ borderColor: `${themeColors.cream}15` }}
+                        style={{ borderColor: 'rgba(255, 255, 255, 0.16)' }}
                       >
                         <span
-                          className="text-[11px] sm:text-xs font-medium truncate"
-                          style={{ color: `${themeColors.cream}99` }}
+                          className="text-[11px] sm:text-xs font-medium truncate text-white/80"
                         >
                           {post.author?.trim() || 'ULTRA'}
                         </span>
                         <span
-                          className="inline-flex items-center gap-2 text-[11px] sm:text-xs uppercase tracking-widest font-bold group-hover:translate-x-1 transition-transform whitespace-nowrap shrink-0"
-                          style={{ color: themeColors.blush }}
+                          className="inline-flex items-center gap-2 text-[11px] sm:text-xs uppercase tracking-widest font-bold group-hover:translate-x-1 transition-transform whitespace-nowrap shrink-0 text-white"
                         >
                           <BookOpen size={14} />
                           <span>Read Story</span>
@@ -1186,25 +1186,25 @@ export function JournalSection({
                             key={pIdx}
                             type="button"
                             onClick={() => setActiveReaderGalleryIdx(pIdx)}
-                            className={`relative w-52 sm:w-64 h-64 sm:h-72 shrink-0 snap-center overflow-hidden border bg-black/70 transition-all cursor-pointer ${
-                              isSelected
-                                ? 'ring-2 ring-[#ebd2d8] opacity-100'
-                                : 'opacity-80 hover:opacity-100'
-                            }`}
-                            style={{
-                              borderColor: isSelected
-                                ? themeColors.blush
-                                : `${themeColors.cream}20`,
-                            }}
-                          >
-                            <SkeletonImage
-                              src={imgUrl}
-                              alt={`${selectedPost.title} plate ${pIdx + 1}`}
-                              className="w-full h-full object-contain"
-                            />
-                            <span className="absolute bottom-2 left-2 z-10 px-2 py-0.5 bg-black/75 text-[10px] font-bold uppercase tracking-wider text-[#ebd2d8]">
-                              Photo {String(pIdx + 1).padStart(2, '0')}
-                            </span>
+                              className={`relative w-52 sm:w-64 h-64 sm:h-72 shrink-0 snap-center overflow-hidden border bg-black/70 transition-all cursor-pointer ${
+                                isSelected
+                                  ? 'ring-2 ring-white/80 opacity-100'
+                                  : 'opacity-80 hover:opacity-100'
+                              }`}
+                              style={{
+                                borderColor: isSelected
+                                  ? themeColors.blush
+                                  : `${themeColors.cream}20`,
+                              }}
+                            >
+                              <SkeletonImage
+                                src={imgUrl}
+                                alt={`${selectedPost.title} plate ${pIdx + 1}`}
+                                className="w-full h-full object-contain"
+                              />
+                              <span className="absolute bottom-2 left-2 z-10 px-2 py-0.5 bg-black/75 text-[10px] font-bold uppercase tracking-wider text-[#f5e6da]">
+                                Photo {String(pIdx + 1).padStart(2, '0')}
+                              </span>
                           </button>
                         );
                       })}

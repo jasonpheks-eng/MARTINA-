@@ -42,7 +42,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen w-full bg-[#3d111e] text-[#efeee9] flex items-center justify-center p-6 font-hn">
+        <div className="min-h-screen w-full bg-[#765848] text-[#f8f1ec] flex items-center justify-center p-6 font-hn">
           <div className="max-w-md w-full rounded-2xl bg-[#1a1a1a] border border-white/15 p-6 sm:p-8 shadow-2xl space-y-4 text-center">
             <div className="w-12 h-12 rounded-full bg-amber-500/20 text-amber-300 flex items-center justify-center mx-auto">
               <AlertTriangle size={22} />
@@ -56,7 +56,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="px-5 py-2.5 rounded-full bg-[#ebd2d8] text-[#3d111e] hover:bg-[#efeee9] text-xs font-extrabold uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer"
+              className="px-5 py-2.5 rounded-full bg-[#eed8c9] text-[#3a261c] hover:bg-[#f8f1ec] text-xs font-extrabold uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer"
             >
               <RotateCcw size={14} />
               <span>Reload Studio</span>

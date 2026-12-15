@@ -1,7 +1,4 @@
 import type { CSSProperties } from 'react';
-import workoutBlogImg from './assets/images/workout_reformer_blog_1795354781369.jpg';
-import peaceBlogImg from './assets/images/peace_breath_blog_1795354780936.jpg';
-import loveBlogImg from './assets/images/love_connection_blog_1795354781077.jpg';
 
 export type GalleryFilterMode = 'all' | 'compact' | 'large' | 'minimal';
 export type TextAnimStyle = 'marquee' | 'pulse' | 'float' | 'fadeUp' | 'none';
@@ -243,13 +240,13 @@ export function normalizeStudioMediaPath(url: string | undefined): string {
 
   // Repair stale Vite-hashed asset URLs that may have been persisted across builds
   if (/workout_reformer_blog_1795354781369/i.test(withoutPublicPrefix)) {
-    return workoutBlogImg;
+    return '/assets/aistudio/2_64ef2d00.png';
   }
   if (/peace_breath_blog_1795354780936/i.test(withoutPublicPrefix)) {
-    return peaceBlogImg;
+    return '/assets/aistudio/6_33d7af51.png';
   }
   if (/love_connection_blog_1795354781077/i.test(withoutPublicPrefix)) {
-    return loveBlogImg;
+    return '/assets/aistudio/1_9a57f70a.png';
   }
   if (
     /ultra_arch_scrapers_1797255460414/i.test(withoutPublicPrefix) ||
@@ -423,7 +420,7 @@ export const DEFAULT_STUDIO_FORMAT: StudioFormatSnapshot = {
 - Count three full seconds on the carriage return to ignite deep core endurance`,
       date: 'Nov 2026',
       category: 'Reformer Mechanics',
-      image: workoutBlogImg,
+      image: '/assets/aistudio/2_64ef2d00.png',
       author: 'ULTRA',
       readTime: '1 min read',
       featured: false,
@@ -491,7 +488,7 @@ Between afternoon sessions, a char-toasted wrap packed with crispy spiced chicke
 - Take two quiet minutes in studio warmth post-session to lower cortisol`,
       date: 'Oct 2026',
       category: 'Breath & Peace',
-      image: peaceBlogImg,
+      image: '/assets/aistudio/6_33d7af51.png',
       author: 'ULTRA',
       readTime: '1 min read',
       featured: false,
@@ -518,7 +515,7 @@ Between afternoon sessions, a char-toasted wrap packed with crispy spiced chicke
 - Build unshakeable movement confidence in a calm, distraction-free space`,
       date: 'Oct 2026',
       category: 'Private Practice',
-      image: loveBlogImg,
+      image: '/assets/aistudio/1_9a57f70a.png',
       author: 'ULTRA',
       readTime: '1 min read',
       featured: false,

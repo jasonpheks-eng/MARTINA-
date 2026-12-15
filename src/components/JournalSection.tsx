@@ -628,7 +628,7 @@ export function JournalSection({
           borderColor: `${themeColors.cream}0d`,
         }}
       >
-        <div className="max-w-6xl mx-auto">
+        <div className="max-w-7xl mx-auto">
           {isLoading ? (
             <JournalSectionSkeleton themeColors={themeColors} />
           ) : (
@@ -796,7 +796,7 @@ export function JournalSection({
                         if (dragStateRef.current.moved) return;
                         onSelectPost(post);
                       }}
-                      className={`group shrink-0 snap-start flex flex-col justify-between rounded-[26px] border overflow-hidden p-3.5 sm:p-4 transition-[transform,opacity,border-color,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:border-white/55 cursor-pointer w-[82vw] sm:w-[390px] lg:w-[425px] ${
+                      className={`group shrink-0 snap-start flex flex-col justify-between rounded-[28px] border-0 overflow-hidden p-4 sm:p-5 transition-[transform,opacity,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 cursor-pointer w-[88vw] sm:w-[460px] lg:w-[540px] ${
                         sectionInView
                           ? 'opacity-100 translate-y-0'
                           : 'opacity-0 translate-y-8'
@@ -804,27 +804,21 @@ export function JournalSection({
                       style={{
                         backgroundColor: 'rgba(148, 112, 91, 0.72)',
                         backgroundImage: [
-                          'linear-gradient(135deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.08) 26%, transparent 52%)',
+                          'linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 26%, transparent 52%)',
                           'linear-gradient(165deg, rgba(168, 130, 107, 0.72) 0%, rgba(139, 104, 83, 0.78) 55%, rgba(118, 86, 68, 0.84) 100%)',
                         ].join(', '),
                         backdropFilter: 'blur(26px) saturate(145%)',
                         WebkitBackdropFilter: 'blur(26px) saturate(145%)',
-                        borderColor: post.featured
-                          ? 'rgba(255, 255, 255, 0.42)'
-                          : 'rgba(255, 255, 255, 0.28)',
                         boxShadow: [
-                          '0 20px 46px -14px rgba(32, 20, 14, 0.38)',
-                          '0 4px 14px -4px rgba(32, 20, 14, 0.20)',
-                          'inset 0 1.5px 0 rgba(255, 255, 255, 0.55)',
-                          'inset 1px 0 0 rgba(255, 255, 255, 0.24)',
-                          'inset 0 -1px 0 rgba(48, 32, 24, 0.18)',
+                          '0 24px 52px -14px rgba(32, 20, 14, 0.42)',
+                          '0 6px 18px -4px rgba(32, 20, 14, 0.22)',
                         ].join(', '),
                         color: '#ffffff',
                         transitionDelay: `${Math.min(idx * 80, 320)}ms`,
                       }}
                     >
                       <div>
-                        <div className="relative h-56 sm:h-68 rounded-[18px] overflow-hidden ring-1 ring-inset ring-white/30 bg-[#7a5b49]">
+                        <div className="relative h-64 sm:h-80 lg:h-[340px] rounded-[20px] overflow-hidden bg-[#7a5b49]">
                           <JournalCardMedia
                             photos={allPostPhotos}
                             title={post.title}
@@ -836,48 +830,46 @@ export function JournalSection({
                             className="absolute inset-0 pointer-events-none"
                             style={{
                               background:
-                                'linear-gradient(to bottom, rgba(255, 255, 255, 0.16) 0%, transparent 22%), linear-gradient(to top, rgba(48, 32, 24, 0.34) 0%, transparent 48%)',
+                                'linear-gradient(to bottom, rgba(255, 255, 255, 0.10) 0%, transparent 22%), linear-gradient(to top, rgba(48, 32, 24, 0.34) 0%, transparent 48%)',
                             }}
                           />
                           {postPillar.hasPillarOrIcon && (
                             <div
-                              className="absolute top-3 left-3 z-10 inline-flex items-center gap-1.5 px-3 py-1 rounded-full backdrop-blur-xl border"
+                              className="absolute top-3.5 left-3.5 z-10 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full backdrop-blur-xl border-0"
                               style={{
-                                backgroundColor: 'rgba(74, 52, 40, 0.48)',
-                                borderColor: 'rgba(255, 255, 255, 0.35)',
-                                boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.38), 0 4px 12px rgba(30, 20, 15, 0.16)',
+                                backgroundColor: 'rgba(74, 52, 40, 0.56)',
+                                boxShadow: '0 6px 16px rgba(30, 20, 15, 0.22)',
                               }}
                             >
                               <PostPillarIcon
                                 size={12}
                                 style={{ color: '#ffffff' }}
                               />
-                              <span className="text-[10px] uppercase tracking-[0.14em] font-semibold text-white">
+                              <span className="text-[10.5px] uppercase tracking-[0.14em] font-semibold text-white">
                                 {post.featured ? `Featured · ${postPillar.pillarBadgeLabel}` : postPillar.pillarBadgeLabel}
                               </span>
                             </div>
                           )}
                           {allPostPhotos.length > 1 && (
                             <div
-                              className="absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full backdrop-blur-xl border text-white"
+                              className="absolute top-3.5 right-3.5 z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full backdrop-blur-xl border-0 text-white"
                               style={{
-                                backgroundColor: 'rgba(74, 52, 40, 0.48)',
-                                borderColor: 'rgba(255, 255, 255, 0.35)',
-                                boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.38), 0 4px 12px rgba(30, 20, 15, 0.16)',
+                                backgroundColor: 'rgba(74, 52, 40, 0.56)',
+                                boxShadow: '0 6px 16px rgba(30, 20, 15, 0.22)',
                               }}
                             >
                               <ImageIcon size={11} className="text-white" />
-                              <span className="text-[10px] tracking-wide font-semibold">
+                              <span className="text-[10.5px] tracking-wide font-semibold">
                                 {allPostPhotos.length}
                               </span>
                             </div>
                           )}
                         </div>
 
-                        <div className="px-2 sm:px-2.5 pt-4">
+                        <div className="px-2 sm:px-2.5 pt-5">
                           {postPillar.hasPillarOrIcon ? (
-                            <div className="flex items-center gap-2 text-[11px] font-medium text-white/85 mb-2 min-w-0">
-                              <span className="w-5 h-5 rounded-full bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+                            <div className="flex items-center gap-2 text-[11.5px] font-medium text-white/85 mb-2.5 min-w-0">
+                              <span className="w-5 h-5 rounded-full bg-white/15 flex items-center justify-center shrink-0">
                                 <PostPillarIcon size={11} style={{ color: '#ffffff' }} />
                               </span>
                               <span className="truncate tracking-wide">
@@ -885,38 +877,37 @@ export function JournalSection({
                               </span>
                             </div>
                           ) : (
-                            <div className="text-[11px] font-medium tracking-wide text-white/80 mb-2">
+                            <div className="text-[11.5px] font-medium tracking-wide text-white/80 mb-2.5">
                               {post.category}
                             </div>
                           )}
 
-                          <h3 className="text-lg sm:text-[21px] font-semibold tracking-[-0.02em] mb-1.5 leading-[1.25] text-balance text-white">
+                          <h3 className="text-xl sm:text-[23px] font-semibold tracking-[-0.02em] mb-2 leading-[1.25] text-balance text-white">
                             {post.title}
                           </h3>
 
                           {post.subtitle && (
-                            <p className="text-[12.5px] sm:text-[13px] mb-2 text-white/88 font-normal leading-snug">
+                            <p className="text-[13px] sm:text-[13.5px] mb-2 text-white/88 font-normal leading-snug">
                               {post.subtitle}
                             </p>
                           )}
 
-                          <p className="text-[13px] sm:text-[13.5px] leading-[1.58] text-white/90 line-clamp-3 font-normal">
+                          <p className="text-[13.5px] sm:text-[14.5px] leading-[1.6] text-white/90 line-clamp-3 font-normal">
                             {post.excerpt}
                           </p>
                         </div>
                       </div>
 
-                      <div className="mx-2 sm:mx-2.5 mt-5 pt-3.5 pb-1 border-t border-white/18 flex items-center justify-between gap-3">
-                        <span className="text-[11.5px] font-medium truncate text-white/75">
+                      <div className="mx-2 sm:mx-2.5 mt-5 pt-3 pb-1 flex items-center justify-between gap-3">
+                        <span className="text-[12px] font-medium truncate text-white/75">
                           {post.author?.trim() || 'ULTRA'}
                         </span>
                         <span
-                          className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-semibold tracking-wide text-white border border-white/35 backdrop-blur-md transition-all duration-300 group-hover:bg-white/25 group-hover:border-white/55 whitespace-nowrap shrink-0"
+                          className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[11.5px] font-semibold tracking-wide text-white border-0 backdrop-blur-md transition-all duration-300 group-hover:bg-white/25 whitespace-nowrap shrink-0"
                           style={{
                             background:
-                              'linear-gradient(180deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.12) 100%)',
-                            boxShadow:
-                              'inset 0 1px 0 rgba(255, 255, 255, 0.48), 0 4px 12px rgba(48, 32, 24, 0.16)',
+                              'linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.12) 100%)',
+                            boxShadow: '0 6px 16px rgba(48, 32, 24, 0.20)',
                           }}
                         >
                           <BookOpen size={12} />

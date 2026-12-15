@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import type { GalleryFilterMode, ThemeColors } from '../studioFormat';
 
 interface SkeletonBoxProps {
@@ -39,7 +39,7 @@ export function SkeletonImage({
   const imgRef = useRef<HTMLImageElement | null>(null);
   const [loaded, setLoaded] = useState(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = imgRef.current;
     if (el && el.complete && el.naturalWidth > 0) {
       setLoaded(true);
@@ -70,7 +70,7 @@ export function SkeletonImage({
           onImageError?.();
           onError?.(e);
         }}
-        className={`${className} transition-opacity duration-500 ${
+        className={`${className} transition-opacity duration-150 ${
           loaded ? 'opacity-100' : 'opacity-0'
         }`}
         style={style}

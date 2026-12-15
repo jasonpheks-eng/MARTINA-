@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
-  Check,
   Calendar,
   Clock,
-  User,
   Mail,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
   ArrowUpRight,
   Sparkles,
   MapPin,
@@ -24,24 +24,13 @@ import {
   CheckCircle2,
   Upload,
   ShoppingBag,
-  Eye,
   Save,
-  Code2,
-  Copy,
-  Download,
   Eraser,
   Cloud,
   LogIn,
   LogOut,
   AlertCircle,
   Lock,
-  ShieldCheck,
-  ExternalLink,
-  RefreshCw,
-  CheckCircle,
-  Server,
-  Globe,
-  Key,
   AlertTriangle,
 } from 'lucide-react';
 import { doc, collection, onSnapshot } from 'firebase/firestore';
@@ -62,13 +51,8 @@ import {
   saveGalleryItemsToFirebase,
   saveUltraProductsToFirebase,
   saveBookingToFirebase,
-  firebaseConfig,
-  FIREBASE_CONSOLE_URLS,
-  VERCEL_ENV_CONFIG_SNIPPET,
   formatFirebaseError,
-  runFirebaseDiagnostics,
   type FormattedFirebaseError,
-  type FirebaseDiagnosticReport,
 } from './AppletFirebase';
 import {
   DEFAULT_SECTION_COPY,
@@ -76,7 +60,6 @@ import {
   WELLNESS_PILLARS,
   buildUltraWhatsAppOrderUrl,
   formatUltraPrice,
-  generateStudioFormatCode,
   getImageStyleProps,
   getThemeGlassStyle,
   hexToRgba,
@@ -396,14 +379,18 @@ export default function App() {
 
   // Admin Modal & Staging Draft States
   const [isAdminOpen, setIsAdminOpen] = useState(false);
-  const [adminTab, setAdminTab] = useState<'hero' | 'copy' | 'blog' | 'gallery' | 'products' | 'colors' | 'code' | 'firebase'>('hero');
+  const [adminTab, setAdminTab] = useState<'hero' | 'copy' | 'blog' | 'gallery' | 'products' | 'colors'>('hero');
   const [saveToast, setSaveToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-  const [codeCopied, setCodeCopied] = useState(false);
   const [authErrorDetail, setAuthErrorDetail] = useState<FormattedFirebaseError | null>(null);
-  const [diagnosticReport, setDiagnosticReport] = useState<FirebaseDiagnosticReport | null>(null);
-  const [isRunningDiagnostic, setIsRunningDiagnostic] = useState(false);
-  const [envCopied, setEnvCopied] = useState(false);
-  const [domainCopied, setDomainCopied] = useState(false);
+  const [showHeroAdvanced, setShowHeroAdvanced] = useState(false);
+  const [expandedGalleryId, setExpandedGalleryId] = useState<number | null>(null);
+  const [expandedProductId, setExpandedProductId] = useState<number | null>(null);
+  const [adminViewport, setAdminViewport] = useState<{
+    height: number;
+    offsetTop: number;
+    keyboardOpen: boolean;
+  } | null>(null);
+  const adminBodyRef = useRef<HTMLDivElement | null>(null);
   const [bgRemoverTarget, setBgRemoverTarget] = useState<{
     image: string;
     label: string;
@@ -492,13 +479,13 @@ export default function App() {
     const settledStreams = new Set<string>();
     const markStreamSettled = (streamName: string) => {
       settledStreams.add(streamName);
-      if (settledStreams.size >= 5) {
+      if (settledStreams.size >= 4 || (settledStreams.has('config') && settledStreams.size >= 3)) {
         setIsCloudHydrating(false);
       }
     };
     const hydrationTimeout = window.setTimeout(() => {
       setIsCloudHydrating(false);
-    }, 1000);
+    }, 250);
 
     // 1. Studio Media Slots Listener (/studioMedia/{slotId})
     const unsubMedia = onSnapshot(
@@ -668,22 +655,6 @@ export default function App() {
     };
   }, []);
 
-  const handleRunDiagnostics = async () => {
-    setIsRunningDiagnostic(true);
-    try {
-      const report = await runFirebaseDiagnostics();
-      setDiagnosticReport(report);
-      if (report.firestoreConnected) {
-        showToast('success', `Firebase is reachable! Latency: ${report.firestoreLatencyMs}ms`);
-      } else {
-        showToast('error', `Firestore test failed: ${report.firestoreMessage}`);
-      }
-    } catch (err) {
-      showToast('error', `Diagnostics failed: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setIsRunningDiagnostic(false);
-    }
-  };
 
   const handleAdminSignIn = async () => {
     try {
@@ -836,10 +807,36 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (adminTab === 'firebase' && !diagnosticReport && !isRunningDiagnostic) {
-      void handleRunDiagnostics();
+    if (!isAdminOpen && !isPasswordModalOpen) {
+      setAdminViewport(null);
+      return;
     }
-  }, [adminTab]);
+    const updateViewport = () => {
+      if (typeof window === 'undefined') return;
+      const vv = window.visualViewport;
+      if (!vv) {
+        setAdminViewport(null);
+        return;
+      }
+      const isMobile = window.innerWidth < 640;
+      const keyboardOpen = isMobile && window.innerHeight - vv.height > 120;
+      setAdminViewport({
+        height: Math.round(vv.height),
+        offsetTop: Math.round(vv.offsetTop),
+        keyboardOpen,
+      });
+    };
+    updateViewport();
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', updateViewport);
+    vv?.addEventListener('scroll', updateViewport);
+    window.addEventListener('resize', updateViewport);
+    return () => {
+      vv?.removeEventListener('resize', updateViewport);
+      vv?.removeEventListener('scroll', updateViewport);
+      window.removeEventListener('resize', updateViewport);
+    };
+  }, [isAdminOpen, isPasswordModalOpen]);
 
   useEffect(() => {
     if (handledInitialProductParamRef.current || typeof window === 'undefined') return;
@@ -980,6 +977,8 @@ export default function App() {
               <SkeletonImage
                 src={heroConfig.bgImage}
                 alt=""
+                fetchPriority="high"
+                decoding="sync"
                 wrapperClassName="relative h-full w-full overflow-hidden"
                 className={`anim-fade-in h-full w-full ${bgStyled.fitClass} ${bgStyled.roundedClass}`}
                 style={bgStyled.imgStyle as React.CSSProperties}
@@ -1000,7 +999,7 @@ export default function App() {
         {/* Marquee layer */}
         <div
           className="anim-fade-up absolute inset-x-0 top-[18vh] sm:top-[14vh] z-25 overflow-hidden pointer-events-none"
-          style={{ animationDelay: '500ms' }}
+          style={{ animationDelay: '80ms' }}
         >
           <div className="marquee flex w-max whitespace-nowrap font-hn text-[11vh] sm:text-[26vh] leading-none text-cream">
             <span className="shrink-0 pr-[6vw]">{heroConfig.marqueeText}&nbsp;</span>
@@ -1011,7 +1010,7 @@ export default function App() {
         {/* Horizontal cream rule */}
         <div
           className="anim-line absolute inset-x-4 sm:inset-x-10 bottom-[4.5rem] sm:bottom-28 z-10 h-0.5 bg-cream"
-          style={{ animationDelay: '1200ms' }}
+          style={{ animationDelay: '180ms' }}
         />
 
         {/* Front portrait */}
@@ -1021,9 +1020,11 @@ export default function App() {
             <SkeletonImage
               src={heroConfig.portraitImage}
               alt="Portrait"
+              fetchPriority="high"
+              decoding="sync"
               wrapperClassName="pointer-events-none absolute inset-0 z-20 h-full w-full"
               className={`anim-rise-in h-full w-full object-top sm:object-center ${pStyled.fitClass}`}
-              style={{ animationDelay: '300ms', ...(pStyled.imgStyle as React.CSSProperties) }}
+              style={{ animationDelay: '40ms', ...(pStyled.imgStyle as React.CSSProperties) }}
             />
           );
         })()}
@@ -1033,7 +1034,7 @@ export default function App() {
           <a
             href="#"
             className="anim-fade-up font-hn text-base sm:text-lg tracking-wide text-cream hover:opacity-75 transition-opacity duration-300 flex items-center shrink-0"
-            style={{ animationDelay: '800ms' }}
+            style={{ animationDelay: '100ms' }}
           >
             {heroConfig.logoImage?.trim() ? (
               <img
@@ -1063,7 +1064,7 @@ export default function App() {
           {/* Desktop Header Buttons */}
           <div
             className="anim-fade-up hidden sm:flex items-center gap-2 lg:gap-3"
-            style={{ animationDelay: '850ms' }}
+            style={{ animationDelay: '120ms' }}
           >
             <nav
               aria-label="Hero navigation"
@@ -1108,7 +1109,7 @@ export default function App() {
               aria-label={isDrawerOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={isDrawerOpen}
               className="anim-fade-up z-50 -mr-2 h-10 w-10 flex items-center justify-center cursor-pointer focus:outline-none"
-              style={{ animationDelay: '900ms' }}
+              style={{ animationDelay: '120ms' }}
             >
               <div className="h-4 w-6 relative flex flex-col justify-between">
                 <span
@@ -1671,12 +1672,17 @@ export default function App() {
       {/* ADMIN PASSWORD PROMPT MODAL */}
       {isPasswordModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-lg"
+          className="admin-studio-shell fixed inset-x-0 top-0 z-50 flex items-start sm:items-center justify-center p-4 pt-10 sm:pt-4 bg-black/70 backdrop-blur-lg overflow-y-auto sm:bottom-0"
+          style={
+            adminViewport && typeof window !== 'undefined' && window.innerWidth < 640
+              ? { height: `${adminViewport.height}px`, top: `${adminViewport.offsetTop}px` }
+              : { bottom: 0 }
+          }
           onClick={() => setIsPasswordModalOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-sm rounded-3xl border p-6 sm:p-7 overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+            className="relative w-full max-w-sm rounded-3xl border p-6 sm:p-7 overflow-hidden animate-in fade-in zoom-in-95 duration-200 my-auto"
             style={getThemeGlassStyle(themeColors, { forceDarkGlass: true })}
           >
             <div
@@ -1690,7 +1696,7 @@ export default function App() {
               type="button"
               onClick={() => setIsPasswordModalOpen(false)}
               aria-label="Close password modal"
-              className="absolute top-3.5 right-3.5 p-1.5 rounded-full backdrop-blur-md border text-white/80 hover:text-white cursor-pointer transition-colors"
+              className="absolute top-3.5 right-3.5 p-2 rounded-full backdrop-blur-md border text-white/80 hover:text-white cursor-pointer transition-colors"
               style={{
                 backgroundColor: hexToRgba(themeColors.wine, 0.45),
                 borderColor: hexToRgba(themeColors.blush, 0.28),
@@ -1712,14 +1718,14 @@ export default function App() {
               </div>
               <div>
                 <h3 className="text-base font-extrabold uppercase tracking-tight" style={{ color: themeColors.cream }}>Studio Admin</h3>
-                <p className="text-[11px]" style={{ color: hexToRgba(themeColors.cream, 0.72) }}>Enter passkey to open Admin Studio</p>
+                <p className="text-xs" style={{ color: hexToRgba(themeColors.cream, 0.72) }}>Enter passkey to edit studio</p>
               </div>
             </div>
 
             <form onSubmit={handlePasswordSubmit} className="space-y-4">
               <div>
-                <label className="block text-[10px] uppercase font-bold tracking-widest text-[#ebd2d8] mb-1.5">
-                  Password
+                <label className="block text-xs font-semibold text-[#ebd2d8] mb-1.5">
+                  Passkey
                 </label>
                 <input
                   type="password"
@@ -1729,8 +1735,8 @@ export default function App() {
                     setAdminPasswordInput(e.target.value);
                     if (passwordError) setPasswordError('');
                   }}
-                  placeholder="Enter admin password"
-                  className="w-full px-3.5 py-2.5 bg-black/50 border border-white/20 text-sm text-white placeholder-white/30 focus:outline-none focus:border-[#ebd2d8]"
+                  placeholder="Enter admin passkey"
+                  className="w-full px-3.5 py-3 rounded-xl bg-black/50 border border-white/20 text-base sm:text-sm text-white placeholder-white/35 focus:outline-none focus:border-[#ebd2d8]"
                 />
                 {passwordError && (
                   <p className="mt-1.5 text-xs text-rose-400 font-medium flex items-center gap-1">
@@ -1740,17 +1746,17 @@ export default function App() {
                 )}
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2">
+              <div className="flex items-center justify-end gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => setIsPasswordModalOpen(false)}
-                  className="px-3.5 py-2 text-xs uppercase tracking-wider font-semibold text-white/70 hover:text-white cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-white/75 hover:text-white cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-[#ebd2d8] hover:bg-[#efeee9] text-[#3d111e] text-xs font-extrabold uppercase tracking-widest cursor-pointer shadow-lg transition-all"
+                  className="px-6 py-2.5 rounded-xl bg-[#ebd2d8] hover:bg-[#efeee9] text-[#3d111e] text-xs font-extrabold uppercase tracking-wider cursor-pointer shadow-lg transition-all"
                 >
                   Unlock
                 </button>
@@ -2262,51 +2268,47 @@ export default function App() {
 
       {/* ADMIN STUDIO SETTINGS MODAL */}
       {isAdminOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-lg">
+        <div
+          className="admin-studio-shell fixed inset-x-0 top-0 z-50 flex items-center justify-center p-0 sm:p-4 sm:bottom-0 bg-black/75 backdrop-blur-lg"
+          style={
+            adminViewport && typeof window !== 'undefined' && window.innerWidth < 640
+              ? { height: `${adminViewport.height}px`, top: `${adminViewport.offsetTop}px` }
+              : { bottom: 0 }
+          }
+        >
           <div
-            className="relative w-full max-w-5xl h-[100dvh] sm:h-auto sm:max-h-[92vh] rounded-none sm:rounded-3xl overflow-hidden flex flex-col border-0 sm:border"
+            className="relative w-full max-w-4xl h-full sm:h-auto sm:max-h-[90vh] rounded-none sm:rounded-3xl overflow-hidden flex flex-col border-0 sm:border min-w-0"
             style={getThemeGlassStyle(themeColors, { darkness: 'deep', forceDarkGlass: true })}
           >
-            {/* Header */}
+            {/* Compact Sticky Header */}
             <div
-              className="px-4 py-3.5 sm:px-8 sm:py-5 border-b flex flex-wrap items-center justify-between gap-3 backdrop-blur-md"
+              className="px-3.5 py-3 sm:px-6 sm:py-4 border-b flex items-center justify-between gap-2 backdrop-blur-md shrink-0"
               style={{
                 backgroundColor: isLightHexColor(themeColors.wine)
-                  ? 'rgba(34, 24, 18, 0.65)'
-                  : hexToRgba(themeColors.wine, 0.55),
-                borderColor: hexToRgba(themeColors.blush, 0.2),
+                  ? 'rgba(34, 24, 18, 0.72)'
+                  : hexToRgba(themeColors.wine, 0.62),
+                borderColor: hexToRgba(themeColors.blush, 0.18),
               }}
             >
-              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#ebd2d8] text-[#3d111e] flex items-center justify-center font-bold text-xs sm:text-sm shrink-0">AS</div>
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-full bg-[#ebd2d8] text-[#3d111e] flex items-center justify-center font-bold text-xs shrink-0">
+                  AS
+                </div>
                 <div className="min-w-0">
-                  <h3 className="text-sm sm:text-lg font-bold uppercase tracking-wider text-white truncate">Admin Studio</h3>
-                  <p className="hidden sm:block text-xs text-white/50">Modify drafts locally &bull; Save to sync live on all devices via Firestore</p>
+                  <h3 className="text-sm sm:text-base font-bold text-white truncate">Admin Studio</h3>
                 </div>
               </div>
-              <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-                {adminUser && isAdminVerified ? (
-                  <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[11px] font-semibold text-emerald-200">
-                    <Cloud size={13} className="text-emerald-300" />
-                    <span className="max-w-[160px] truncate">{adminUser.email}</span>
-                    <button
-                      type="button"
-                      onClick={() => void signOutAdmin()}
-                      className="text-white/60 hover:text-white cursor-pointer ml-1"
-                      title="Sign out admin session"
-                    >
-                      <LogOut size={12} />
-                    </button>
-                  </div>
-                ) : (
+
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                {!(adminUser && isAdminVerified) && (
                   <button
                     type="button"
                     onClick={() => void handleAdminSignIn()}
-                    className="px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-bold uppercase tracking-wider text-[#ebd2d8] flex items-center gap-1.5 cursor-pointer"
-                    title={`Sign in as ${ADMIN_EMAIL} to save changes to Firestore`}
+                    className="px-2.5 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-[#ebd2d8] flex items-center gap-1.5 cursor-pointer min-h-[38px]"
+                    title={`Sign in as ${ADMIN_EMAIL}`}
                   >
                     <LogIn size={13} />
-                    <span className="hidden sm:inline">Sign In Google</span>
+                    <span className="hidden sm:inline">Sign In</span>
                   </button>
                 )}
 
@@ -2314,43 +2316,48 @@ export default function App() {
                   type="button"
                   disabled={isSavingCloud}
                   onClick={() => void handleSaveAndApply()}
-                  className="px-3.5 py-2 sm:px-5 sm:py-2 rounded-full bg-[#ebd2d8] text-[#3d111e] hover:bg-[#efeee9] disabled:opacity-60 font-extrabold text-[11px] sm:text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-lg transition-all cursor-pointer disabled:cursor-wait"
+                  className="px-3.5 py-2 sm:px-5 rounded-full bg-[#ebd2d8] text-[#3d111e] hover:bg-[#efeee9] disabled:opacity-60 font-bold text-xs flex items-center gap-1.5 shadow-md cursor-pointer disabled:cursor-wait min-h-[38px]"
                 >
                   <Save size={14} />
-                  <span className="sm:hidden">{isSavingCloud ? 'Saving...' : 'Save'}</span>
-                  <span className="hidden sm:inline">{isSavingCloud ? 'Syncing Firestore...' : 'Save & Apply Live'}</span>
+                  <span>{isSavingCloud ? 'Saving...' : 'Save Live'}</span>
                 </button>
-                <button onClick={() => setIsAdminOpen(false)} className="p-2 rounded-full bg-white/10 text-white hover:bg-white/20 cursor-pointer">
+
+                <button
+                  type="button"
+                  onClick={() => setIsAdminOpen(false)}
+                  aria-label="Close Admin Studio"
+                  className="p-2 rounded-full bg-white/10 text-white hover:bg-white/20 cursor-pointer min-h-[38px] min-w-[38px] flex items-center justify-center"
+                >
                   <X size={18} />
                 </button>
               </div>
             </div>
 
-            {/* Tabs Bar */}
+            {/* Clean 6-Tab Bar */}
             <div
-              className="flex border-b px-3 sm:px-8 gap-1 sm:gap-2 overflow-x-auto scrollbar-none backdrop-blur-md"
+              className="flex border-b px-2 sm:px-6 gap-1 overflow-x-auto scrollbar-none backdrop-blur-md shrink-0"
               style={{
-                backgroundColor: hexToRgba(themeColors.wine, 0.4),
-                borderColor: hexToRgba(themeColors.blush, 0.16),
+                backgroundColor: hexToRgba(themeColors.wine, 0.42),
+                borderColor: hexToRgba(themeColors.blush, 0.14),
               }}
             >
               {[
-                { id: 'hero', label: 'Hero Visuals', icon: ImageIcon },
-                { id: 'copy', label: 'Titles & Copy', icon: FileText },
-                { id: 'blog', label: 'Blog Posts', icon: Plus },
-                { id: 'gallery', label: 'Picture Gallery', icon: ImageIcon },
-                { id: 'products', label: 'Ultra Collection', icon: ShoppingBag },
-                { id: 'colors', label: 'Theme Colors', icon: Palette },
-                { id: 'code', label: 'Format Code', icon: Code2 },
-                { id: 'firebase', label: 'Firebase & Auth', icon: ShieldCheck },
+                { id: 'hero', label: 'Hero', icon: ImageIcon },
+                { id: 'copy', label: 'Text', icon: FileText },
+                { id: 'blog', label: 'Journal', icon: BookOpen },
+                { id: 'gallery', label: 'Gallery', icon: ImageIcon },
+                { id: 'products', label: 'Products', icon: ShoppingBag },
+                { id: 'colors', label: 'Theme', icon: Palette },
               ].map((tab) => {
                 const Icon = tab.icon;
+                const isActive = adminTab === tab.id;
                 return (
                   <button
                     key={tab.id}
-                    onClick={() => setAdminTab(tab.id as any)}
-                    className={`flex items-center gap-1.5 sm:gap-2 py-3 px-3 sm:py-4 sm:px-5 text-[11px] sm:text-xs font-bold uppercase tracking-wider border-b-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                      adminTab === tab.id ? 'border-[#ebd2d8] text-[#ebd2d8]' : 'border-transparent text-white/60 hover:text-white'
+                    type="button"
+                    onClick={() => setAdminTab(tab.id as typeof adminTab)}
+                    className={`flex items-center gap-1.5 py-3 px-3 sm:px-4 text-xs font-bold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                      isActive ? 'border-[#ebd2d8] text-[#ebd2d8]' : 'border-transparent text-white/65 hover:text-white'
                     }`}
                   >
                     <Icon size={13} />
@@ -2360,476 +2367,81 @@ export default function App() {
               })}
             </div>
 
-            {/* Tab Body */}
-            <div className="p-4 sm:p-8 overflow-y-auto overscroll-contain flex-1 space-y-5 sm:space-y-6">
-              {/* Contextual Auth / Domain Error Callout */}
+            {/* Scrollable Body (Fitted Frame, Auto-Scrolls Focused Field Above Keyboard) */}
+            <div
+              ref={adminBodyRef}
+              onFocusCapture={(e) => {
+                const target = e.target as HTMLElement | null;
+                if (!target || !['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+                window.setTimeout(() => {
+                  target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                }, 140);
+              }}
+              className="p-3.5 sm:p-6 overflow-y-auto overflow-x-hidden overscroll-contain flex-1 space-y-4 min-w-0 pb-20 sm:pb-8"
+            >
               {authErrorDetail && (
-                <div className="p-4 sm:p-5 rounded-2xl bg-amber-950/40 border border-amber-500/40 text-amber-200 space-y-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <AlertTriangle className="text-amber-400 shrink-0" size={18} />
-                      <div>
-                        <h4 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-amber-300">
-                          {authErrorDetail.title}
-                        </h4>
-                        <p className="text-[11px] sm:text-xs text-amber-200/90 mt-0.5">
-                          {authErrorDetail.description}
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => setAuthErrorDetail(null)}
-                      className="p-1 rounded-lg text-amber-400/70 hover:text-amber-200 hover:bg-amber-900/40 cursor-pointer"
-                    >
-                      <X size={15} />
-                    </button>
-                  </div>
-
-                  <div className="p-3 rounded-xl bg-black/40 border border-amber-500/20 text-xs text-amber-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                    <div className="font-mono text-[11px] text-amber-300/90">
-                      <span className="text-white/60">Required Action: </span>
-                      {authErrorDetail.actionableStep}
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {authErrorDetail.targetDomain && (
-                        <button
-                          onClick={async () => {
-                            try {
-                              await navigator.clipboard.writeText(authErrorDetail.targetDomain || '');
-                              setDomainCopied(true);
-                              setTimeout(() => setDomainCopied(false), 2000);
-                            } catch {
-                              // Ignore
-                            }
-                          }}
-                          className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 cursor-pointer"
-                        >
-                          {domainCopied ? <Check size={12} className="text-[#25D366]" /> : <Copy size={12} />}
-                          <span>{domainCopied ? 'Copied Domain' : 'Copy Domain'}</span>
-                        </button>
-                      )}
-                      {authErrorDetail.actionUrl && (
-                        <a
-                          href={authErrorDetail.actionUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-3 py-1.5 rounded-lg bg-amber-400 text-black hover:bg-amber-300 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 cursor-pointer"
-                        >
-                          <span>Open Firebase</span>
-                          <ExternalLink size={11} />
-                        </a>
-                      )}
-                      <button
-                        onClick={() => setAdminTab('firebase')}
-                        className="px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-200 hover:bg-amber-500/30 text-[10px] font-bold uppercase tracking-wider cursor-pointer"
-                      >
-                        Diagnostic Hub
-                      </button>
+                <div className="p-3.5 rounded-2xl bg-amber-950/45 border border-amber-500/35 text-amber-100 flex items-start justify-between gap-2.5">
+                  <div className="flex items-start gap-2 min-w-0">
+                    <AlertTriangle className="text-amber-400 shrink-0 mt-0.5" size={16} />
+                    <div className="text-xs space-y-1 min-w-0">
+                      <div className="font-bold text-amber-200">{authErrorDetail.title}</div>
+                      <p className="text-amber-100/85 break-words">{authErrorDetail.actionableStep}</p>
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setAuthErrorDetail(null)}
+                    className="p-1.5 text-amber-300/75 hover:text-white cursor-pointer shrink-0"
+                  >
+                    <X size={14} />
+                  </button>
                 </div>
               )}
 
-              {/* TAB 1: HERO VISUALS */}
+              {/* TAB 1: HERO (Simple Upload-First Cards) */}
               {adminTab === 'hero' && (
-                <div className="space-y-6">
-                  {/* Local Live Preview Banner */}
-                  <div className="p-5 rounded-2xl bg-gradient-to-r from-black/80 to-[#282828] border border-white/15 space-y-3">
-                    <div className="flex items-center justify-between text-xs font-bold uppercase text-[#ebd2d8] tracking-wider">
-                      <span className="flex items-center gap-2"><Eye size={16} /> Local Live Preview (Hero)</span>
-                      <span className="text-[10px] text-white/50">Uncommitted changes until saved</span>
-                    </div>
-                    <div className="relative h-44 rounded-xl overflow-hidden border border-white/10 bg-black flex items-center justify-center">
-                      {draftHeroConfig.bgImage?.trim() && (
-                        <img src={draftHeroConfig.bgImage} alt="" className="absolute inset-0 w-full h-full object-cover opacity-60" />
-                      )}
-                      {draftHeroConfig.portraitImage?.trim() && (
-                        <img src={draftHeroConfig.portraitImage} alt="" className="absolute inset-0 w-full h-full object-cover opacity-80" />
-                      )}
-                      <div className="absolute top-3 left-3 z-10 flex items-center">
-                        {draftHeroConfig.logoImage?.trim() ? (
-                          <img
-                            src={draftHeroConfig.logoImage}
-                            alt={draftHeroConfig.logoText?.trim() || 'Studio Logo'}
-                            className={`w-auto max-w-[180px] object-contain drop-shadow ${
-                              draftHeroConfig.logoRounded === 'full'
-                                ? 'rounded-full'
-                                : draftHeroConfig.logoRounded === 'md'
-                                ? 'rounded-lg'
-                                : 'rounded-none'
-                            }`}
-                            style={{
-                              height: `${Math.max(18, Math.round((draftHeroConfig.logoSize ?? 40) * 0.7))}px`,
-                              transform: `translate(${Math.round((draftHeroConfig.logoOffsetX ?? 0) * 0.5)}px, ${Math.round((draftHeroConfig.logoOffsetY ?? 0) * 0.5)}px)`,
-                              mixBlendMode: draftHeroConfig.logoBlendMode || 'normal',
-                              opacity: (draftHeroConfig.logoOpacity ?? 100) / 100,
-                            }}
-                          />
-                        ) : (
-                          <span className="text-xs font-hn tracking-wide text-white/90 drop-shadow">
-                            {draftHeroConfig.logoText?.trim() || 'ULTRA'}
-                          </span>
-                        )}
-                      </div>
-                      <div className="relative z-10 text-center px-4">
-                        <div className="text-xl font-extrabold text-white tracking-widest uppercase drop-shadow-md">{draftHeroConfig.marqueeText}</div>
-                      </div>
-                    </div>
+                <div className="space-y-4 min-w-0">
+                  {/* Marquee Text */}
+                  <div className="p-3.5 sm:p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-2">
+                    <label className="block text-xs font-bold text-white">Hero Moving Text</label>
+                    <input
+                      type="text"
+                      value={draftHeroConfig.marqueeText}
+                      onChange={(e) => setDraftHeroConfig({ ...draftHeroConfig, marqueeText: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-black/45 border border-white/15 text-base sm:text-sm text-white"
+                    />
                   </div>
 
-                  {/* Header Logo Image Upload */}
-                  <div className="p-4 rounded-2xl bg-[#141414] border border-white/10 space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div>
-                        <label className="block text-xs font-bold uppercase tracking-wider text-white">Header Brand Logo Image</label>
-                        <p className="text-[11px] text-white/50 mt-0.5">
-                          Upload your studio logo image to replace the top-left text in the hero header.
-                        </p>
-                      </div>
-                      {draftHeroConfig.logoImage?.trim() && (
-                        <button
-                          type="button"
-                          onClick={() => setDraftHeroConfig({ ...draftHeroConfig, logoImage: '' })}
-                          className="px-3 py-1.5 rounded-lg bg-red-500/15 text-red-300 hover:bg-red-500/25 text-[11px] font-bold uppercase tracking-wider cursor-pointer self-start sm:self-auto"
-                        >
-                          Remove Logo Image
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-                      <div className="w-28 h-16 rounded-xl bg-black/60 border border-white/15 flex items-center justify-center p-2 shrink-0 overflow-hidden">
-                        {draftHeroConfig.logoImage?.trim() ? (
-                          <img
-                            src={draftHeroConfig.logoImage}
-                            alt="Header Logo Preview"
-                            className="max-h-full max-w-full object-contain"
-                          />
-                        ) : (
-                          <span className="text-[11px] text-white/40 font-hn truncate">
-                            {draftHeroConfig.logoText?.trim() || 'ULTRA'}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex-1 w-full space-y-3">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <div>
-                            <label className="block text-[10px] uppercase font-bold text-white/60 mb-1">Logo Image URL</label>
+                  {/* Hero Photos */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Background Photo */}
+                    <div className="p-3.5 sm:p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-3 min-w-0">
+                      <div className="flex items-center gap-3">
+                        <div className="w-16 h-16 rounded-xl overflow-hidden bg-black border border-white/10 shrink-0">
+                          {draftHeroConfig.bgImage?.trim() ? (
+                            <img src={draftHeroConfig.bgImage} alt="Hero background" className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-white/30">
+                              <ImageIcon size={18} />
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0 space-y-2">
+                          <span className="block text-xs font-bold text-white">Background Photo</span>
+                          <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#ebd2d8] text-[#3d111e] hover:bg-[#efeee9] text-xs font-bold cursor-pointer">
+                            <Upload size={13} />
+                            <span>Upload Photo</span>
                             <input
-                              type="text"
-                              value={draftHeroConfig.logoImage || ''}
-                              placeholder="Paste logo URL or upload below..."
-                              onChange={(e) => setDraftHeroConfig({ ...draftHeroConfig, logoImage: e.target.value })}
-                              className="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/15 text-xs text-white font-mono"
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => handleFileUpload(e, (url) => setDraftHeroConfig((prev) => ({ ...prev, bgImage: url })))}
                             />
-                          </div>
-                          <div>
-                            <label className="block text-[10px] uppercase font-bold text-white/60 mb-1">Fallback Text (When No Image)</label>
-                            <input
-                              type="text"
-                              value={draftHeroConfig.logoText ?? 'ULTRA'}
-                              placeholder="ULTRA"
-                              onChange={(e) => setDraftHeroConfig({ ...draftHeroConfig, logoText: e.target.value })}
-                              className="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/15 text-xs text-white"
-                            />
-                          </div>
-                        </div>
-
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#ebd2d8] text-[#3d111e] hover:bg-[#efeee9] text-xs font-bold cursor-pointer transition-all shadow">
-                              <Upload size={14} />
-                              <span>Upload Logo Image</span>
-                              <input
-                                type="file"
-                                accept="image/*"
-                                className="hidden"
-                                onChange={(e) => handleFileUpload(e, (url) => setDraftHeroConfig((prev) => ({ ...prev, logoImage: url })))}
-                              />
-                            </label>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setBgRemoverTarget({
-                                  image: draftHeroConfig.logoImage || '',
-                                  label: 'Header Logo',
-                                  onApply: (url) => setDraftHeroConfig((prev) => ({ ...prev, logoImage: url })),
-                                })
-                              }
-                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-[#ebd2d8] cursor-pointer transition-all border border-[#ebd2d8]/30"
-                            >
-                              <Eraser size={14} />
-                              <span>Custom BG Remover</span>
-                            </button>
-                          </div>
-                          <span className="text-[10px] text-white/40">Transparent PNG / SVG / WebP recommended</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Logo Background Remover Choice, Size & Positioning Controls */}
-                    <div className="pt-3 border-t border-white/10 space-y-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[10px] uppercase font-bold tracking-wider text-[#ebd2d8]">
-                          Background Removal Choice, Size &amp; Positioning
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setDraftHeroConfig({
-                              ...draftHeroConfig,
-                              logoSize: 40,
-                              logoOffsetX: 0,
-                              logoOffsetY: 0,
-                              logoFlipX: false,
-                              logoFlipY: false,
-                              logoBgColor: 'transparent',
-                              logoMatchTheme: false,
-                              logoBlendMode: 'normal',
-                              logoRounded: 'none',
-                              logoOpacity: 100,
-                            })
-                          }
-                          className="text-[10px] uppercase font-bold text-white/60 hover:text-white underline cursor-pointer"
-                        >
-                          Reset Logo Style
-                        </button>
-                      </div>
-
-                      {/* Flip & Match Theme Row */}
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setDraftHeroConfig({ ...draftHeroConfig, logoFlipX: !draftHeroConfig.logoFlipX })}
-                          className={`px-2.5 py-1.5 rounded-lg border text-[10px] font-bold uppercase cursor-pointer ${
-                            draftHeroConfig.logoFlipX
-                              ? 'bg-[#ebd2d8] text-[#3d111e] border-[#ebd2d8]'
-                              : 'bg-black/40 text-white/75 border-white/15 hover:border-white/35'
-                          }`}
-                        >
-                          Flip H
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDraftHeroConfig({ ...draftHeroConfig, logoFlipY: !draftHeroConfig.logoFlipY })}
-                          className={`px-2.5 py-1.5 rounded-lg border text-[10px] font-bold uppercase cursor-pointer ${
-                            draftHeroConfig.logoFlipY
-                              ? 'bg-[#ebd2d8] text-[#3d111e] border-[#ebd2d8]'
-                              : 'bg-black/40 text-white/75 border-white/15 hover:border-white/35'
-                          }`}
-                        >
-                          Flip V
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setDraftHeroConfig({
-                              ...draftHeroConfig,
-                              logoMatchTheme: !draftHeroConfig.logoMatchTheme,
-                            })
-                          }
-                          className={`px-2.5 py-1.5 rounded-lg border text-[10px] font-bold uppercase cursor-pointer ${
-                            draftHeroConfig.logoMatchTheme
-                              ? 'bg-[#ebd2d8] text-[#3d111e] border-[#ebd2d8]'
-                              : 'bg-black/40 text-white/75 border-white/15 hover:border-white/35'
-                          }`}
-                        >
-                          Match Theme
-                        </button>
-                        <div className="flex items-center gap-1.5 ml-auto">
-                          <span className="text-[10px] uppercase font-bold text-white/55">BG:</span>
-                          {[
-                            { id: 'transparent', label: 'None', color: '#222' },
-                            { id: 'theme-wine', label: 'Wine', color: draftThemeColors.wine },
-                            { id: 'theme-blush', label: 'Blush', color: draftThemeColors.blush },
-                            { id: 'theme-cream', label: 'Cream', color: draftThemeColors.cream },
-                          ].map((sw) => (
-                            <button
-                              key={sw.id}
-                              type="button"
-                              onClick={() => setDraftHeroConfig({ ...draftHeroConfig, logoBgColor: sw.id })}
-                              title={`Logo BG: ${sw.label}`}
-                              className={`w-5 h-5 rounded-full border cursor-pointer ${
-                                (draftHeroConfig.logoBgColor || 'transparent') === sw.id
-                                  ? 'border-[#ebd2d8] scale-110'
-                                  : 'border-white/30'
-                              }`}
-                              style={{ backgroundColor: sw.color }}
-                            />
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Background Removal Mode Choice */}
-                      <div>
-                        <label className="block text-[10px] uppercase font-bold text-white/60 mb-1.5">
-                          Background Removal Mode
-                        </label>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                          {[
-                            { id: 'normal', label: 'Normal / Cutout PNG' },
-                            { id: 'screen', label: 'Remove Black BG' },
-                            { id: 'multiply', label: 'Remove White BG' },
-                            { id: 'lighten', label: 'Soften Dark BG' },
-                          ].map((opt) => {
-                            const active = (draftHeroConfig.logoBlendMode || 'normal') === opt.id;
-                            return (
-                              <button
-                                key={opt.id}
-                                type="button"
-                                onClick={() =>
-                                  setDraftHeroConfig({
-                                    ...draftHeroConfig,
-                                    logoBlendMode: opt.id as HeroConfig['logoBlendMode'],
-                                  })
-                                }
-                                className={`px-2.5 py-2 rounded-lg border text-[10px] font-bold uppercase tracking-wider cursor-pointer transition-all ${
-                                  active
-                                    ? 'bg-[#ebd2d8] text-[#3d111e] border-[#ebd2d8]'
-                                    : 'bg-black/40 text-white/75 border-white/15 hover:border-white/35'
-                                }`}
-                              >
-                                {opt.label}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      {/* Size & X/Y Positioning Sliders */}
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between text-[10px] uppercase font-bold text-white/70">
-                            <span>Logo Size</span>
-                            <span className="font-mono text-[#ebd2d8]">{draftHeroConfig.logoSize ?? 40}px</span>
-                          </div>
-                          <input
-                            type="range"
-                            min={20}
-                            max={120}
-                            value={draftHeroConfig.logoSize ?? 40}
-                            onChange={(e) =>
-                              setDraftHeroConfig({ ...draftHeroConfig, logoSize: Number(e.target.value) })
-                            }
-                            className="w-full accent-[#ebd2d8] cursor-pointer"
-                          />
-                        </div>
-
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between text-[10px] uppercase font-bold text-white/70">
-                            <span>Horizontal (X)</span>
-                            <span className="font-mono text-[#ebd2d8]">{draftHeroConfig.logoOffsetX ?? 0}px</span>
-                          </div>
-                          <input
-                            type="range"
-                            min={-40}
-                            max={120}
-                            value={draftHeroConfig.logoOffsetX ?? 0}
-                            onChange={(e) =>
-                              setDraftHeroConfig({ ...draftHeroConfig, logoOffsetX: Number(e.target.value) })
-                            }
-                            className="w-full accent-[#ebd2d8] cursor-pointer"
-                          />
-                        </div>
-
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between text-[10px] uppercase font-bold text-white/70">
-                            <span>Vertical (Y)</span>
-                            <span className="font-mono text-[#ebd2d8]">{draftHeroConfig.logoOffsetY ?? 0}px</span>
-                          </div>
-                          <input
-                            type="range"
-                            min={-24}
-                            max={60}
-                            value={draftHeroConfig.logoOffsetY ?? 0}
-                            onChange={(e) =>
-                              setDraftHeroConfig({ ...draftHeroConfig, logoOffsetY: Number(e.target.value) })
-                            }
-                            className="w-full accent-[#ebd2d8] cursor-pointer"
-                          />
-                        </div>
-                      </div>
-
-                      {/* Shape & Opacity */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-center">
-                        <div>
-                          <label className="block text-[10px] uppercase font-bold text-white/60 mb-1.5">
-                            Logo Corner Shape
                           </label>
-                          <div className="flex items-center gap-2">
-                            {[
-                              { id: 'none', label: 'Sharp' },
-                              { id: 'md', label: 'Rounded' },
-                              { id: 'full', label: 'Circle' },
-                            ].map((shape) => {
-                              const active = (draftHeroConfig.logoRounded || 'none') === shape.id;
-                              return (
-                                <button
-                                  key={shape.id}
-                                  type="button"
-                                  onClick={() =>
-                                    setDraftHeroConfig({
-                                      ...draftHeroConfig,
-                                      logoRounded: shape.id as HeroConfig['logoRounded'],
-                                    })
-                                  }
-                                  className={`px-3 py-1.5 rounded-lg border text-[10px] font-bold uppercase tracking-wider cursor-pointer ${
-                                    active
-                                      ? 'bg-[#ebd2d8] text-[#3d111e] border-[#ebd2d8]'
-                                      : 'bg-black/40 text-white/70 border-white/15 hover:border-white/35'
-                                  }`}
-                                >
-                                  {shape.label}
-                                </button>
-                              );
-                            })}
-                          </div>
                         </div>
-
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between text-[10px] uppercase font-bold text-white/70">
-                            <span>Opacity</span>
-                            <span className="font-mono text-[#ebd2d8]">{draftHeroConfig.logoOpacity ?? 100}%</span>
-                          </div>
-                          <input
-                            type="range"
-                            min={30}
-                            max={100}
-                            value={draftHeroConfig.logoOpacity ?? 100}
-                            onChange={(e) =>
-                              setDraftHeroConfig({ ...draftHeroConfig, logoOpacity: Number(e.target.value) })
-                            }
-                            className="w-full accent-[#ebd2d8] cursor-pointer"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div className="p-4 rounded-2xl bg-[#141414] border border-white/10 space-y-4">
-                      <label className="block text-xs font-bold uppercase tracking-wider text-white">Background Image URL</label>
-                      <input
-                        type="text"
-                        value={draftHeroConfig.bgImage}
-                        onChange={(e) => setDraftHeroConfig({ ...draftHeroConfig, bgImage: e.target.value })}
-                        className="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/15 text-xs text-white font-mono"
-                      />
-                      <div className="flex items-center justify-between">
-                        <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs text-white cursor-pointer transition-all">
-                          <Upload size={14} />
-                          <span>Upload File From Device</span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            className="hidden"
-                            onChange={(e) => handleFileUpload(e, (url) => setDraftHeroConfig((prev) => ({ ...prev, bgImage: url })))}
-                          />
-                        </label>
-                        <span className="text-[10px] text-white/40">Base64 / WebP / JPG</span>
                       </div>
                       <ImageStyleControls
+                        compact
                         style={draftHeroConfig.bgImageStyle}
                         onChange={(nextStyle) => setDraftHeroConfig({ ...draftHeroConfig, bgImageStyle: nextStyle })}
                         themeColors={draftThemeColors}
@@ -2843,28 +2455,34 @@ export default function App() {
                       />
                     </div>
 
-                    <div className="p-4 rounded-2xl bg-[#141414] border border-white/10 space-y-4">
-                      <label className="block text-xs font-bold uppercase tracking-wider text-white">Portrait Overlay Image URL</label>
-                      <input
-                        type="text"
-                        value={draftHeroConfig.portraitImage}
-                        onChange={(e) => setDraftHeroConfig({ ...draftHeroConfig, portraitImage: e.target.value })}
-                        className="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/15 text-xs text-white font-mono"
-                      />
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs text-white cursor-pointer transition-all">
-                          <Upload size={14} />
-                          <span>Upload File From Device</span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            className="hidden"
-                            onChange={(e) => handleFileUpload(e, (url) => setDraftHeroConfig((prev) => ({ ...prev, portraitImage: url })))}
-                          />
-                        </label>
-                        <span className="text-[10px] text-white/40">PNG cutout recommended</span>
+                    {/* Portrait Photo */}
+                    <div className="p-3.5 sm:p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-3 min-w-0">
+                      <div className="flex items-center gap-3">
+                        <div className="w-16 h-16 rounded-xl overflow-hidden bg-black border border-white/10 shrink-0">
+                          {draftHeroConfig.portraitImage?.trim() ? (
+                            <img src={draftHeroConfig.portraitImage} alt="Portrait overlay" className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-white/30">
+                              <ImageIcon size={18} />
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0 space-y-2">
+                          <span className="block text-xs font-bold text-white">Portrait Overlay</span>
+                          <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#ebd2d8] text-[#3d111e] hover:bg-[#efeee9] text-xs font-bold cursor-pointer">
+                            <Upload size={13} />
+                            <span>Upload Photo</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => handleFileUpload(e, (url) => setDraftHeroConfig((prev) => ({ ...prev, portraitImage: url })))}
+                            />
+                          </label>
+                        </div>
                       </div>
                       <ImageStyleControls
+                        compact
                         style={draftHeroConfig.portraitImageStyle}
                         onChange={(nextStyle) => setDraftHeroConfig({ ...draftHeroConfig, portraitImageStyle: nextStyle })}
                         themeColors={draftThemeColors}
@@ -2879,151 +2497,218 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="flex justify-end">
+                  {/* Brand Logo */}
+                  <div className="p-3.5 sm:p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-3 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-white">Header Brand Logo</span>
+                      {draftHeroConfig.logoImage?.trim() && (
+                        <button
+                          type="button"
+                          onClick={() => setDraftHeroConfig({ ...draftHeroConfig, logoImage: '' })}
+                          className="text-xs font-semibold text-red-300 hover:text-red-200 cursor-pointer"
+                        >
+                          Remove Image
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <div className="w-20 h-14 rounded-xl bg-black/50 border border-white/10 flex items-center justify-center p-2 shrink-0 overflow-hidden">
+                        {draftHeroConfig.logoImage?.trim() ? (
+                          <img src={draftHeroConfig.logoImage} alt="Logo preview" className="max-h-full max-w-full object-contain" />
+                        ) : (
+                          <span className="text-xs text-white/60 truncate">{draftHeroConfig.logoText?.trim() || 'ULTRA'}</span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 min-w-0">
+                        <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer">
+                          <Upload size={13} />
+                          <span>Upload Logo</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => handleFileUpload(e, (url) => setDraftHeroConfig((prev) => ({ ...prev, logoImage: url })))}
+                          />
+                        </label>
+                        {draftHeroConfig.logoImage?.trim() && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setBgRemoverTarget({
+                                image: draftHeroConfig.logoImage || '',
+                                label: 'Header Logo',
+                                onApply: (url) => setDraftHeroConfig((prev) => ({ ...prev, logoImage: url })),
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#ebd2d8]/15 text-xs font-bold text-[#ebd2d8] cursor-pointer"
+                          >
+                            <Eraser size={13} />
+                            <span>Remove BG</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
                     <button
-                      onClick={() => handleSaveAndApply('Hero Visuals')}
-                      className="px-6 py-3 rounded-full bg-[#ebd2d8] text-[#3d111e] font-extrabold text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer shadow-lg hover:bg-[#efeee9]"
+                      type="button"
+                      onClick={() => setShowHeroAdvanced((prev) => !prev)}
+                      className="text-xs font-semibold text-[#ebd2d8] flex items-center gap-1 cursor-pointer py-1"
                     >
-                      <Save size={14} /> <span>Save &amp; Confirm Hero Visuals</span>
+                      <span>{showHeroAdvanced ? 'Hide Logo Size & Image URLs' : 'Logo Size, Text & URLs'}</span>
+                      {showHeroAdvanced ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                     </button>
+
+                    {showHeroAdvanced && (
+                      <div className="pt-2 border-t border-white/10 space-y-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-semibold text-white/70 mb-1">Logo Brand Text</label>
+                            <input
+                              type="text"
+                              value={draftHeroConfig.logoText ?? 'ULTRA'}
+                              onChange={(e) => setDraftHeroConfig({ ...draftHeroConfig, logoText: e.target.value })}
+                              className="w-full px-3 py-2 rounded-xl bg-black/45 border border-white/15 text-base sm:text-xs text-white"
+                            />
+                          </div>
+                          <div>
+                            <div className="flex items-center justify-between text-xs font-semibold text-white/70 mb-1">
+                              <span>Logo Size</span>
+                              <span className="font-mono text-[#ebd2d8]">{draftHeroConfig.logoSize ?? 40}px</span>
+                            </div>
+                            <input
+                              type="range"
+                              min={20}
+                              max={120}
+                              value={draftHeroConfig.logoSize ?? 40}
+                              onChange={(e) => setDraftHeroConfig({ ...draftHeroConfig, logoSize: Number(e.target.value) })}
+                              className="w-full h-8 accent-[#ebd2d8] cursor-pointer"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-semibold text-white/65 mb-1">Background Image URL</label>
+                            <input
+                              type="text"
+                              value={draftHeroConfig.bgImage}
+                              onChange={(e) => setDraftHeroConfig({ ...draftHeroConfig, bgImage: e.target.value })}
+                              className="w-full px-3 py-2 rounded-xl bg-black/45 border border-white/15 text-base sm:text-xs text-white font-mono"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-semibold text-white/65 mb-1">Portrait Image URL</label>
+                            <input
+                              type="text"
+                              value={draftHeroConfig.portraitImage}
+                              onChange={(e) => setDraftHeroConfig({ ...draftHeroConfig, portraitImage: e.target.value })}
+                              className="w-full px-3 py-2 rounded-xl bg-black/45 border border-white/15 text-base sm:text-xs text-white font-mono"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setDraftHeroConfig({ ...draftHeroConfig, logoMatchTheme: !draftHeroConfig.logoMatchTheme })}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                              draftHeroConfig.logoMatchTheme ? 'bg-[#ebd2d8] text-[#3d111e]' : 'bg-white/10 text-white/80'
+                            }`}
+                          >
+                            Match Theme
+                          </button>
+                          <select
+                            value={draftHeroConfig.logoBlendMode || 'normal'}
+                            onChange={(e) =>
+                              setDraftHeroConfig({
+                                ...draftHeroConfig,
+                                logoBlendMode: e.target.value as HeroConfig['logoBlendMode'],
+                              })
+                            }
+                            className="px-3 py-1.5 rounded-lg bg-black/50 border border-white/15 text-base sm:text-xs text-white"
+                          >
+                            <option value="normal">Normal BG</option>
+                            <option value="screen">Hide Black BG</option>
+                            <option value="multiply">Hide White BG</option>
+                          </select>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
 
-              {/* TAB 2: TITLES & COPY */}
+              {/* TAB 2: TEXT & HEADINGS */}
               {adminTab === 'copy' && (
-                <div className="space-y-6">
-                  {/* Local Live Preview Banner */}
-                  <div className="p-5 rounded-2xl bg-[#141414] border border-white/15 space-y-3">
-                    <div className="flex items-center justify-between text-xs font-bold uppercase text-[#ebd2d8] tracking-wider">
-                      <span className="flex items-center gap-2"><Eye size={16} /> Local Live Preview (Marquee &amp; Section Headings)</span>
-                    </div>
-                    <div className="p-5 rounded-xl bg-black/60 border border-white/10 space-y-4">
-                      <div className="text-center border-b border-white/10 pb-3">
-                        <span className="block text-[9px] uppercase tracking-[0.25em] text-white/45 mb-1">Hero Marquee</span>
-                        <div className="text-lg font-extrabold uppercase tracking-widest text-white truncate">
-                          {draftHeroConfig.marqueeText}
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-center">
-                        <div className="p-2.5 rounded-lg bg-white/5 border border-white/10">
-                          <span className="block text-[9px] uppercase tracking-[0.2em] text-[#ebd2d8]">{draftSectionCopy.wellnessKicker}</span>
-                          <span className="block text-xs font-extrabold uppercase text-white mt-0.5 truncate">{draftSectionCopy.wellnessTitle}</span>
-                          <span className="block text-[10px] text-white/60 mt-0.5 line-clamp-1">{draftSectionCopy.wellnessSubtitle}</span>
-                        </div>
-                        <div className="p-2.5 rounded-lg bg-white/5 border border-white/10 flex flex-col justify-center">
-                          <span className="block text-[9px] uppercase tracking-[0.2em] text-white/45">Gallery Heading</span>
-                          <span className="block text-xs font-extrabold uppercase text-white mt-0.5 truncate">{draftSectionCopy.galleryTitle}</span>
-                        </div>
-                        <div className="p-2.5 rounded-lg bg-white/5 border border-white/10 flex flex-col justify-center">
-                          <span className="block text-[9px] uppercase tracking-[0.2em] text-white/45">Journal Heading</span>
-                          <span className="block text-xs font-extrabold uppercase text-white mt-0.5 truncate">{draftSectionCopy.blogTitle}</span>
-                        </div>
-                        <div className="p-2.5 rounded-lg bg-white/5 border border-white/10 flex flex-col justify-center">
-                          <span className="block text-[9px] uppercase tracking-[0.2em] text-white/45">Collection Heading</span>
-                          <span className="block text-xs font-extrabold uppercase text-white mt-0.5 truncate">{draftSectionCopy.ultraTitle}</span>
-                        </div>
-                      </div>
-                    </div>
+                <div className="space-y-4 min-w-0">
+                  <div className="p-3.5 sm:p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-2">
+                    <label className="block text-xs font-bold text-white">Hero Scrolling Name</label>
+                    <input
+                      type="text"
+                      value={draftHeroConfig.marqueeText}
+                      onChange={(e) => setDraftHeroConfig({ ...draftHeroConfig, marqueeText: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-black/45 border border-white/15 text-base sm:text-sm text-white"
+                    />
                   </div>
 
-                  {/* Hero Marquee Text */}
-                  <div className="p-4 rounded-2xl bg-[#141414] border border-white/10 space-y-3">
-                    <h5 className="text-xs font-bold uppercase tracking-wider text-[#ebd2d8]">Hero Moving Marquee</h5>
-                    <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-white/80 mb-1">Moving Text Marquee (Hero Name)</label>
-                      <input
-                        type="text"
-                        value={draftHeroConfig.marqueeText}
-                        onChange={(e) => setDraftHeroConfig({ ...draftHeroConfig, marqueeText: e.target.value })}
-                        className="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/15 text-sm text-white"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Live Section Titles & Copy */}
-                  <div className="p-4 rounded-2xl bg-[#141414] border border-white/10 space-y-5">
-                    <div>
-                      <h5 className="text-xs font-bold uppercase tracking-wider text-[#ebd2d8] mb-1">Live Section Headings &amp; Intro Text</h5>
-                      <p className="text-[11px] text-white/55">Edit the exact section titles and Wellness Journey copy displayed on the live page.</p>
-                    </div>
-
-                    {([
-                      {
-                        label: 'Wellness Journey Section',
-                        kickerKey: 'wellnessKicker' as const,
-                        titleKey: 'wellnessTitle' as const,
-                        subtitleKey: 'wellnessSubtitle' as const,
-                      },
-                      {
-                        label: 'Studio Gallery Section',
-                        titleKey: 'galleryTitle' as const,
-                      },
-                      {
-                        label: 'Journal & Blog Section',
-                        titleKey: 'blogTitle' as const,
-                      },
-                      {
-                        label: 'Ultra Collection Section',
-                        titleKey: 'ultraTitle' as const,
-                      },
-                    ] as Array<{
-                      label: string;
-                      titleKey: 'wellnessTitle' | 'galleryTitle' | 'blogTitle' | 'ultraTitle';
-                      kickerKey?: 'wellnessKicker';
-                      subtitleKey?: 'wellnessSubtitle';
-                    }>).map((section) => (
-                      <div key={section.titleKey} className="p-4 rounded-xl bg-black/35 border border-white/10 space-y-3">
-                        <span className="block text-[11px] font-bold uppercase tracking-wider text-[#ebd2d8]">{section.label}</span>
-                        <div className={section.kickerKey ? 'grid grid-cols-1 sm:grid-cols-2 gap-3' : ''}>
-                          {section.kickerKey && (
-                            <div>
-                              <label className="block text-[10px] uppercase font-bold text-white/60 mb-1">Eyebrow / Subtitle Tag</label>
-                              <input
-                                type="text"
-                                value={draftSectionCopy[section.kickerKey]}
-                                onChange={(e) => setDraftSectionCopy({ ...draftSectionCopy, [section.kickerKey!]: e.target.value })}
-                                className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/15 text-xs text-white"
-                              />
-                            </div>
-                          )}
+                  {([
+                    {
+                      label: 'Wellness Section',
+                      kickerKey: 'wellnessKicker' as const,
+                      titleKey: 'wellnessTitle' as const,
+                      subtitleKey: 'wellnessSubtitle' as const,
+                    },
+                    { label: 'Gallery Section', titleKey: 'galleryTitle' as const },
+                    { label: 'Journal Section', titleKey: 'blogTitle' as const },
+                    { label: 'Products Section', titleKey: 'ultraTitle' as const },
+                  ] as Array<{
+                    label: string;
+                    titleKey: 'wellnessTitle' | 'galleryTitle' | 'blogTitle' | 'ultraTitle';
+                    kickerKey?: 'wellnessKicker';
+                    subtitleKey?: 'wellnessSubtitle';
+                  }>).map((section) => (
+                    <div key={section.titleKey} className="p-3.5 sm:p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-3 min-w-0">
+                      <span className="block text-xs font-bold text-[#ebd2d8]">{section.label}</span>
+                      <div className={section.kickerKey ? 'grid grid-cols-1 sm:grid-cols-2 gap-3' : ''}>
+                        {section.kickerKey && (
                           <div>
-                            <label className="block text-[10px] uppercase font-bold text-white/60 mb-1">Section Title</label>
+                            <label className="block text-xs font-semibold text-white/70 mb-1">Small Tag</label>
                             <input
                               type="text"
-                              value={draftSectionCopy[section.titleKey]}
-                              onChange={(e) => setDraftSectionCopy({ ...draftSectionCopy, [section.titleKey]: e.target.value })}
-                              className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/15 text-xs text-white font-bold"
-                            />
-                          </div>
-                        </div>
-                        {section.subtitleKey && (
-                          <div>
-                            <label className="block text-[10px] uppercase font-bold text-white/60 mb-1">Section Description / Intro Text</label>
-                            <textarea
-                              rows={2}
-                              value={draftSectionCopy[section.subtitleKey]}
-                              onChange={(e) => setDraftSectionCopy({ ...draftSectionCopy, [section.subtitleKey!]: e.target.value })}
-                              className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/15 text-xs text-white"
+                              value={draftSectionCopy[section.kickerKey]}
+                              onChange={(e) => setDraftSectionCopy({ ...draftSectionCopy, [section.kickerKey!]: e.target.value })}
+                              className="w-full px-3.5 py-2.5 rounded-xl bg-black/45 border border-white/15 text-base sm:text-sm text-white"
                             />
                           </div>
                         )}
+                        <div>
+                          <label className="block text-xs font-semibold text-white/70 mb-1">Heading</label>
+                          <input
+                            type="text"
+                            value={draftSectionCopy[section.titleKey]}
+                            onChange={(e) => setDraftSectionCopy({ ...draftSectionCopy, [section.titleKey]: e.target.value })}
+                            className="w-full px-3.5 py-2.5 rounded-xl bg-black/45 border border-white/15 text-base sm:text-sm text-white font-semibold"
+                          />
+                        </div>
                       </div>
-                    ))}
-                  </div>
-
-                  <div className="flex justify-end">
-                    <button
-                      onClick={() => handleSaveAndApply('Titles & Copy')}
-                      className="px-6 py-3 rounded-full bg-[#ebd2d8] text-[#3d111e] font-extrabold text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer shadow-lg hover:bg-[#efeee9]"
-                    >
-                      <Save size={14} /> <span>Save &amp; Confirm Titles &amp; Copy</span>
-                    </button>
-                  </div>
+                      {section.subtitleKey && (
+                        <div>
+                          <label className="block text-xs font-semibold text-white/70 mb-1">Intro Description</label>
+                          <textarea
+                            rows={2}
+                            value={draftSectionCopy[section.subtitleKey]}
+                            onChange={(e) => setDraftSectionCopy({ ...draftSectionCopy, [section.subtitleKey!]: e.target.value })}
+                            className="w-full px-3.5 py-2.5 rounded-xl bg-black/45 border border-white/15 text-base sm:text-sm text-white"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
               )}
 
-              {/* TAB 3: BLOG POSTS EDITORIAL STUDIO */}
+              {/* TAB 3: JOURNAL */}
               {adminTab === 'blog' && (
                 <BlogAdminEditor
                   draftBlogPosts={draftBlogPosts}
@@ -3036,32 +2721,30 @@ export default function App() {
                   onOpenBgRemover={(image, label, onApply) =>
                     setBgRemoverTarget({ image, label, onApply })
                   }
-                  onSaveAndApply={handleSaveAndApply}
                 />
               )}
 
-              {/* TAB 4: PICTURE GALLERY */}
+              {/* TAB 4: GALLERY */}
               {adminTab === 'gallery' && (
-                <div className="space-y-6">
-                  {/* Gallery Layout & Animation Settings Bar */}
-                  <div className="p-5 rounded-2xl bg-[#141414] border border-white/10 space-y-4">
-                    <h5 className="text-xs font-bold uppercase tracking-wider text-[#ebd2d8]">Public Gallery Display Settings</h5>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-4 min-w-0">
+                  <div className="p-3.5 sm:p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[10px] uppercase font-bold text-white/70 mb-2">Default Layout Mode</label>
-                        <div className="flex flex-wrap gap-1.5 p-1.5 bg-black/40 border border-white/10 rounded-xl">
+                        <label className="block text-xs font-semibold text-white/75 mb-1.5">Layout</label>
+                        <div className="grid grid-cols-3 gap-1.5">
                           {[
-                            { id: 'all', label: 'All Tiles' },
-                            { id: 'compact', label: 'Compact Grid' },
-                            { id: 'large', label: 'Featured View' },
+                            { id: 'all', label: 'Editorial' },
+                            { id: 'compact', label: 'Compact' },
+                            { id: 'large', label: 'Large' },
                           ].map((option) => (
                             <button
                               key={option.id}
-                              onClick={() => setDraftGalleryFilter(option.id as any)}
-                              className={`px-3 py-1.5 text-xs font-bold uppercase tracking-wider rounded-lg transition-all cursor-pointer ${
+                              type="button"
+                              onClick={() => setDraftGalleryFilter(option.id as GalleryFilterMode)}
+                              className={`py-2 px-2 rounded-xl text-xs font-bold cursor-pointer ${
                                 draftGalleryFilter === option.id
-                                  ? 'bg-[#ebd2d8] text-[#3d111e] shadow-md'
-                                  : 'text-white/70 hover:text-white hover:bg-white/10'
+                                  ? 'bg-[#ebd2d8] text-[#3d111e]'
+                                  : 'bg-black/40 text-white/75'
                               }`}
                             >
                               {option.label}
@@ -3071,38 +2754,26 @@ export default function App() {
                       </div>
 
                       <div>
-                        <label className="block text-[10px] uppercase font-bold text-white/70 mb-2">Overlapping Text Animation</label>
-                        <div className="flex flex-wrap gap-1.5 p-1.5 bg-black/40 border border-[#ebd2d8]/30 rounded-xl">
-                          {[
-                            { id: 'marquee', label: 'Hero Marquee' },
-                            { id: 'pulse', label: 'Pulse Glow' },
-                            { id: 'float', label: 'Float Drift' },
-                            { id: 'fadeUp', label: 'Rise Up' },
-                            { id: 'none', label: 'Static' },
-                          ].map((anim) => (
-                            <button
-                              key={anim.id}
-                              onClick={() => setDraftTextAnimStyle(anim.id as any)}
-                              className={`px-3 py-1.5 text-xs font-bold uppercase tracking-wider rounded-lg transition-all cursor-pointer ${
-                                draftTextAnimStyle === anim.id
-                                  ? 'bg-[#efeee9] text-[#3d111e] shadow-md'
-                                  : 'text-white/70 hover:text-white hover:bg-white/10'
-                              }`}
-                            >
-                              {anim.label}
-                            </button>
-                          ))}
-                        </div>
+                        <label className="block text-xs font-semibold text-white/75 mb-1.5">Title Style</label>
+                        <select
+                          value={draftTextAnimStyle}
+                          onChange={(e) => setDraftTextAnimStyle(e.target.value as TextAnimStyle)}
+                          className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/15 text-base sm:text-xs text-white"
+                        >
+                          <option value="pulse">Soft Glow</option>
+                          <option value="marquee">Scrolling Text</option>
+                          <option value="float">Gentle Float</option>
+                          <option value="fadeUp">Fade Up</option>
+                          <option value="none">Still</option>
+                        </select>
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h4 className="text-sm font-bold uppercase tracking-wider text-white mb-1">Studio Picture Gallery Tiles</h4>
-                      <p className="text-xs text-white/60">Upload custom images, set tile grid sizes, position overlapping titles, and customize text layout.</p>
-                    </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-sm font-bold text-white">Gallery Tiles ({draftGalleryItems.length})</h4>
                     <button
+                      type="button"
                       onClick={() => {
                         const newItem = {
                           id: Date.now(),
@@ -3114,305 +2785,266 @@ export default function App() {
                         };
                         setDraftGalleryItems([...draftGalleryItems, newItem]);
                       }}
-                      className="px-4 py-2 rounded-xl bg-[#ebd2d8] text-[#3d111e] text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shadow-md"
+                      className="px-3.5 py-2 rounded-xl bg-[#ebd2d8] text-[#3d111e] text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
                     >
-                      <Plus size={16} /> <span>Add Tile</span>
+                      <Plus size={15} /> <span>Add Photo</span>
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {draftGalleryItems.map((item) => (
-                      <div key={item.id} className="p-4 rounded-2xl bg-[#141414] border border-white/10 space-y-3 relative flex flex-col justify-between">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex-1 space-y-2">
-                            <div>
-                              <label className="block text-[10px] uppercase font-bold text-white/60 mb-0.5">Overlapping Title</label>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    {draftGalleryItems.map((item) => {
+                      const isExpanded = expandedGalleryId === item.id;
+                      return (
+                        <div key={item.id} className="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 space-y-3 min-w-0">
+                          <div className="flex items-center gap-3">
+                            <div className="w-16 h-16 rounded-xl overflow-hidden bg-black border border-white/10 shrink-0 flex items-center justify-center">
+                              {item.image?.trim() ? (
+                                <img src={item.image} alt={item.title} className="w-full h-full object-cover" />
+                              ) : (
+                                <ImageIcon size={18} className="text-white/30" />
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0 space-y-2">
                               <input
                                 type="text"
                                 value={item.title}
+                                placeholder="Tile title"
                                 onChange={(e) => {
                                   const val = e.target.value;
                                   setDraftGalleryItems(draftGalleryItems.map((g) => (g.id === item.id ? { ...g, title: val } : g)));
                                 }}
-                                className="w-full px-3 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white font-bold uppercase"
+                                className="w-full px-3 py-2 rounded-xl bg-black/45 border border-white/15 text-base sm:text-xs text-white font-bold uppercase"
                               />
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-2">
-                              <div>
-                                <label className="block text-[10px] uppercase font-bold text-white/60 mb-0.5">Tile Grid Size</label>
-                                <select
-                                  value={item.size}
-                                  onChange={(e) => {
-                                    const val = e.target.value;
-                                    setDraftGalleryItems(draftGalleryItems.map((g) => (g.id === item.id ? { ...g, size: val } : g)));
-                                  }}
-                                  className="w-full px-2 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white"
+                              <div className="flex items-center gap-2">
+                                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-white cursor-pointer">
+                                  <Upload size={13} />
+                                  <span>Replace</span>
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    className="hidden"
+                                    onChange={(e) => {
+                                      const targetId = item.id;
+                                      handleFileUpload(e, (url) =>
+                                        setDraftGalleryItems((prev) =>
+                                          prev.map((g) => (g.id === targetId ? { ...g, image: url } : g))
+                                        )
+                                      );
+                                    }}
+                                  />
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() => setExpandedGalleryId(isExpanded ? null : item.id)}
+                                  className="px-2.5 py-1.5 rounded-xl bg-white/5 text-xs font-semibold text-[#ebd2d8] cursor-pointer"
                                 >
-                                  <option value="col-span-1 row-span-1">1x1 Standard Tile</option>
-                                  <option value="col-span-1 md:col-span-2 row-span-1">2x1 Wide Banner Tile</option>
-                                  <option value="col-span-1 row-span-2">1x2 Tall Portrait Tile</option>
-                                  <option value="col-span-1 md:col-span-2 row-span-2">2x2 Large Featured Tile</option>
-                                </select>
-                              </div>
-
-                              <div>
-                                <label className="block text-[10px] uppercase font-bold text-white/60 mb-0.5">Text Alignment</label>
-                                <select
-                                  value={item.textPosition}
-                                  onChange={(e) => {
-                                    const val = e.target.value;
-                                    setDraftGalleryItems(draftGalleryItems.map((g) => (g.id === item.id ? { ...g, textPosition: val } : g)));
-                                  }}
-                                  className="w-full px-2 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white"
+                                  {isExpanded ? 'Less' : 'More'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setDraftGalleryItems(draftGalleryItems.filter((g) => g.id !== item.id))}
+                                  className="ml-auto p-2 rounded-xl bg-red-500/10 text-red-400 hover:bg-red-500/20 cursor-pointer"
+                                  title="Delete Tile"
                                 >
-                                  <option value="top-left">Top Left</option>
-                                  <option value="top-center">Top Center</option>
-                                  <option value="top-right">Top Right</option>
-                                  <option value="bottom-left">Bottom Left</option>
-                                  <option value="bottom-center">Bottom Center</option>
-                                  <option value="bottom-right">Bottom Right</option>
-                                </select>
+                                  <Trash2 size={14} />
+                                </button>
                               </div>
                             </div>
                           </div>
 
-                          <button
-                            onClick={() => setDraftGalleryItems(draftGalleryItems.filter((g) => g.id !== item.id))}
-                            className="p-2 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 cursor-pointer"
-                            title="Delete Tile"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
+                          {isExpanded && (
+                            <div className="pt-2 border-t border-white/10 space-y-3">
+                              <div className="grid grid-cols-2 gap-2">
+                                <div>
+                                  <label className="block text-[11px] font-semibold text-white/65 mb-1">Tile Size</label>
+                                  <select
+                                    value={item.size}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setDraftGalleryItems(draftGalleryItems.map((g) => (g.id === item.id ? { ...g, size: val } : g)));
+                                    }}
+                                    className="w-full px-2.5 py-2 rounded-lg bg-black/45 border border-white/15 text-base sm:text-xs text-white"
+                                  >
+                                    <option value="col-span-1 row-span-1">1x1 Standard</option>
+                                    <option value="col-span-1 md:col-span-2 row-span-1">2x1 Wide</option>
+                                    <option value="col-span-1 row-span-2">1x2 Tall</option>
+                                    <option value="col-span-1 md:col-span-2 row-span-2">2x2 Large</option>
+                                  </select>
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-semibold text-white/65 mb-1">Text Spot</label>
+                                  <select
+                                    value={item.textPosition}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setDraftGalleryItems(draftGalleryItems.map((g) => (g.id === item.id ? { ...g, textPosition: val } : g)));
+                                    }}
+                                    className="w-full px-2.5 py-2 rounded-lg bg-black/45 border border-white/15 text-base sm:text-xs text-white"
+                                  >
+                                    <option value="top-left">Top Left</option>
+                                    <option value="top-center">Top Center</option>
+                                    <option value="top-right">Top Right</option>
+                                    <option value="bottom-left">Bottom Left</option>
+                                    <option value="bottom-center">Bottom Center</option>
+                                    <option value="bottom-right">Bottom Right</option>
+                                  </select>
+                                </div>
+                              </div>
 
-                        {/* Image Preview & Upload */}
-                        <div className="flex items-center gap-3 pt-2">
-                          <div className="w-16 h-16 rounded-lg overflow-hidden border border-white/10 shrink-0 bg-black flex items-center justify-center">
-                            {item.image?.trim() ? (
-                              <img src={item.image} alt={item.title} className="w-full h-full object-cover" />
-                            ) : (
-                              <ImageIcon size={20} className="text-white/30" />
-                            )}
-                          </div>
-                          <div className="flex-1 space-y-1">
-                            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs text-white cursor-pointer w-full justify-center">
-                              <Upload size={14} />
-                              <span>Upload Image File</span>
-                              <input
-                                type="file"
-                                accept="image/*"
-                                className="hidden"
-                                onChange={(e) => {
-                                  const targetId = item.id;
-                                  handleFileUpload(e, (url) =>
-                                    setDraftGalleryItems((prev) =>
-                                      prev.map((g) => (g.id === targetId ? { ...g, image: url } : g))
-                                    )
-                                  );
-                                }}
+                              <ImageStyleControls
+                                compact
+                                style={item.imageStyle}
+                                onChange={(nextStyle) =>
+                                  setDraftGalleryItems(
+                                    draftGalleryItems.map((g) => (g.id === item.id ? { ...g, imageStyle: nextStyle } : g))
+                                  )
+                                }
+                                themeColors={draftThemeColors}
+                                onOpenBgRemover={() =>
+                                  setBgRemoverTarget({
+                                    image: item.image || '',
+                                    label: `Gallery: ${item.title}`,
+                                    onApply: (url) =>
+                                      setDraftGalleryItems((prev) =>
+                                        prev.map((g) => (g.id === item.id ? { ...g, image: url } : g))
+                                      ),
+                                  })
+                                }
                               />
-                            </label>
-                            <input
-                              type="text"
-                              value={item.image}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setDraftGalleryItems(draftGalleryItems.map((g) => (g.id === item.id ? { ...g, image: val } : g)));
-                              }}
-                              className="w-full px-2 py-1 rounded bg-black/40 border border-white/10 text-[10px] text-white/70 font-mono truncate"
-                            />
-                          </div>
+                            </div>
+                          )}
                         </div>
-
-                        <ImageStyleControls
-                          compact
-                          style={item.imageStyle}
-                          onChange={(nextStyle) =>
-                            setDraftGalleryItems(
-                              draftGalleryItems.map((g) => (g.id === item.id ? { ...g, imageStyle: nextStyle } : g))
-                            )
-                          }
-                          themeColors={draftThemeColors}
-                          onOpenBgRemover={() =>
-                            setBgRemoverTarget({
-                              image: item.image || '',
-                              label: `Gallery: ${item.title}`,
-                              onApply: (url) =>
-                                setDraftGalleryItems((prev) =>
-                                  prev.map((g) => (g.id === item.id ? { ...g, image: url } : g))
-                                ),
-                            })
-                          }
-                        />
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="flex justify-end">
-                    <button
-                      onClick={() => handleSaveAndApply('Gallery Tiles')}
-                      className="px-6 py-3 rounded-full bg-[#ebd2d8] text-[#3d111e] font-extrabold text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer shadow-lg hover:bg-[#efeee9]"
-                    >
-                      <Save size={14} /> <span>Save &amp; Confirm Gallery Tiles</span>
-                    </button>
+                      );
+                    })}
                   </div>
                 </div>
               )}
 
-              {/* TAB 5: ULTRA COLLECTION PRODUCT */}
+              {/* TAB 5: PRODUCTS */}
               {adminTab === 'products' && (
-                <div className="space-y-6">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <h4 className="text-sm font-bold uppercase tracking-wider text-white mb-1">Ultra Collection Products</h4>
-                      <p className="text-xs text-white/60">Manage your Ultra Tongue Scraper products, MWK prices, descriptions, and photo uploads.</p>
-                    </div>
+                <div className="space-y-4 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-sm font-bold text-white">Collection Items ({draftUltraProducts.length})</h4>
                     {draftUltraProducts.length < 3 && (
                       <button
+                        type="button"
                         onClick={() => {
                           setDraftUltraProducts(JSON.parse(JSON.stringify(DEFAULT_STUDIO_FORMAT.ultraProducts)));
                         }}
-                        className="px-4 py-2 rounded-xl bg-[#ebd2d8] text-[#3d111e] text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shadow-md"
+                        className="px-3 py-2 rounded-xl bg-[#ebd2d8] text-[#3d111e] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                       >
-                        <RotateCcw size={14} /> <span>Restore 3 ULTRA Products</span>
+                        <RotateCcw size={13} /> <span>Restore 3 Items</span>
                       </button>
                     )}
                   </div>
 
-                  <div className="grid grid-cols-1 gap-4">
-                    {draftUltraProducts.map((prod) => (
-                      <div key={prod.id} className="p-4 sm:p-5 rounded-2xl bg-[#141414] border border-white/10 space-y-4">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex-1 space-y-3">
-                            <div>
-                              <label className="block text-[10px] uppercase font-bold text-white/60 mb-0.5">Product Title</label>
+                  <div className="space-y-4">
+                    {draftUltraProducts.map((prod) => {
+                      const isExpanded = expandedProductId === prod.id;
+                      return (
+                        <div key={prod.id} className="p-3.5 sm:p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-3.5 min-w-0">
+                          <div className="flex items-center gap-3">
+                            <div className="w-16 h-16 rounded-xl overflow-hidden bg-black border border-white/10 shrink-0 flex items-center justify-center">
+                              {prod.image?.trim() ? (
+                                <img src={prod.image} alt={prod.title} className="w-full h-full object-cover" />
+                              ) : (
+                                <ImageIcon size={18} className="text-white/30" />
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0 space-y-2">
                               <input
                                 type="text"
                                 value={prod.title}
+                                placeholder="Product name"
                                 onChange={(e) => {
                                   const val = e.target.value;
                                   setDraftUltraProducts(draftUltraProducts.map((p) => (p.id === prod.id ? { ...p, title: val } : p)));
                                 }}
-                                className="w-full px-3 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white font-bold"
+                                className="w-full px-3 py-2 rounded-xl bg-black/45 border border-white/15 text-base sm:text-xs text-white font-bold"
+                              />
+                              <div className="flex flex-wrap items-center gap-2">
+                                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-white cursor-pointer">
+                                  <Upload size={13} />
+                                  <span>Cover Photo</span>
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    className="hidden"
+                                    onChange={(e) => {
+                                      const targetId = prod.id;
+                                      handleFileUpload(e, (url) =>
+                                        setDraftUltraProducts((prev) =>
+                                          prev.map((p) => (p.id === targetId ? { ...p, image: url } : p))
+                                        )
+                                      );
+                                    }}
+                                  />
+                                </label>
+                                <label className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#ebd2d8]/15 text-[#ebd2d8] text-xs font-semibold cursor-pointer">
+                                  <Plus size={13} />
+                                  <span>Gallery ({(prod.additionalImages || []).length})</span>
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    multiple
+                                    className="hidden"
+                                    onChange={(e) => {
+                                      const targetId = prod.id;
+                                      handleMultiFileUpload(e, (urls) =>
+                                        setDraftUltraProducts((prev) =>
+                                          prev.map((p) =>
+                                            p.id === targetId
+                                              ? {
+                                                  ...p,
+                                                  additionalImages: [...(p.additionalImages || []), ...urls].slice(0, 10),
+                                                }
+                                              : p
+                                          )
+                                        )
+                                      );
+                                    }}
+                                  />
+                                </label>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-xs font-semibold text-white/70 mb-1">
+                                Price (MWK) &middot; <span className="text-[#ebd2d8]">{formatUltraPrice(prod.price)}</span>
+                              </label>
+                              <input
+                                type="number"
+                                min={0}
+                                step={500}
+                                value={prod.price}
+                                onChange={(e) => {
+                                  const val = parseFloat(e.target.value) || 0;
+                                  setDraftUltraProducts(draftUltraProducts.map((p) => (p.id === prod.id ? { ...p, price: val } : p)));
+                                }}
+                                className="w-full px-3 py-2 rounded-xl bg-black/45 border border-white/15 text-base sm:text-xs text-white font-bold"
                               />
                             </div>
-                            <div className="grid grid-cols-2 gap-2">
-                              <div>
-                                <label className="block text-[10px] uppercase font-bold text-white/60 mb-0.5">
-                                  Price (MWK) &middot; <span className="text-[#ebd2d8]">{formatUltraPrice(prod.price)}</span>
-                                </label>
-                                <input
-                                  type="number"
-                                  min={0}
-                                  step={500}
-                                  value={prod.price}
-                                  onChange={(e) => {
-                                    const val = parseFloat(e.target.value) || 0;
-                                    setDraftUltraProducts(draftUltraProducts.map((p) => (p.id === prod.id ? { ...p, price: val } : p)));
-                                  }}
-                                  className="w-full px-3 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white font-bold"
-                                />
-                              </div>
-                              <div>
-                                <label className="block text-[10px] uppercase font-bold text-white/60 mb-0.5">Category</label>
-                                <input
-                                  type="text"
-                                  value={prod.category}
-                                  onChange={(e) => {
-                                    const val = e.target.value;
-                                    setDraftUltraProducts(draftUltraProducts.map((p) => (p.id === prod.id ? { ...p, category: val } : p)));
-                                  }}
-                                  className="w-full px-3 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white"
-                                />
-                              </div>
-                            </div>
                             <div>
-                              <label className="block text-[10px] uppercase font-bold text-white/60 mb-0.5">Product Description</label>
-                              <textarea
-                                rows={2}
+                              <label className="block text-xs font-semibold text-white/70 mb-1">Description</label>
+                              <input
+                                type="text"
                                 value={prod.description || ''}
                                 onChange={(e) => {
                                   const val = e.target.value;
                                   setDraftUltraProducts(draftUltraProducts.map((p) => (p.id === prod.id ? { ...p, description: val } : p)));
                                 }}
-                                className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/15 text-xs text-white"
+                                className="w-full px-3 py-2 rounded-xl bg-black/45 border border-white/15 text-base sm:text-xs text-white"
                               />
                             </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-3 pt-1">
-                          <div className="w-16 h-16 rounded-lg overflow-hidden border border-white/10 shrink-0 bg-black flex items-center justify-center">
-                            {prod.image?.trim() ? (
-                              <img src={prod.image} alt={prod.title} className="w-full h-full object-cover" />
-                            ) : (
-                              <ImageIcon size={18} className="text-white/30" />
-                            )}
-                          </div>
-                          <div className="flex-1 space-y-1">
-                            <span className="block text-[10px] uppercase font-bold text-white/60">Primary Cover Photo</span>
-                            <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs text-white cursor-pointer w-full justify-center">
-                              <Upload size={14} />
-                              <span>Upload Cover Photo</span>
-                              <input
-                                type="file"
-                                accept="image/*"
-                                className="hidden"
-                                onChange={(e) => {
-                                  const targetId = prod.id;
-                                  handleFileUpload(e, (url) =>
-                                    setDraftUltraProducts((prev) =>
-                                      prev.map((p) => (p.id === targetId ? { ...p, image: url } : p))
-                                    )
-                                  );
-                                }}
-                              />
-                            </label>
-                          </div>
-                        </div>
-
-                        {/* Additional Uploads */}
-                        <div className="p-3.5 rounded-xl bg-black/35 border border-white/10 space-y-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <div>
-                              <span className="block text-[11px] font-bold uppercase tracking-wider text-[#ebd2d8]">
-                                Additional Uploads ({(prod.additionalImages || []).length}/10)
-                              </span>
-                              <span className="text-[10px] text-white/50">Shown inside the gallery when a visitor clicks the product.</span>
-                            </div>
-                            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#ebd2d8] text-[#3d111e] hover:bg-[#efeee9] text-[11px] font-bold uppercase tracking-wider cursor-pointer shrink-0">
-                              <Plus size={13} />
-                              <span>Add Photo</span>
-                              <input
-                                type="file"
-                                accept="image/*"
-                                multiple
-                                className="hidden"
-                                onChange={(e) => {
-                                  const targetId = prod.id;
-                                  handleMultiFileUpload(e, (urls) =>
-                                    setDraftUltraProducts((prev) =>
-                                      prev.map((p) =>
-                                        p.id === targetId
-                                          ? {
-                                              ...p,
-                                              additionalImages: [...(p.additionalImages || []), ...urls].slice(0, 10),
-                                            }
-                                          : p
-                                      )
-                                    )
-                                  );
-                                }}
-                              />
-                            </label>
                           </div>
 
                           {(prod.additionalImages || []).length > 0 && (
-                            <div className="flex flex-wrap gap-2.5">
+                            <div className="flex flex-wrap gap-2">
                               {(prod.additionalImages || []).map((extraUrl, idx) => (
-                                <div key={idx} className="relative w-16 h-16 rounded-lg overflow-hidden border border-white/15 bg-black group">
-                                  <img src={extraUrl} alt={`Additional ${idx + 1}`} className="w-full h-full object-cover" />
+                                <div key={idx} className="relative w-14 h-14 rounded-lg overflow-hidden border border-white/15 bg-black">
+                                  <img src={extraUrl} alt={`Extra ${idx + 1}`} className="w-full h-full object-cover" />
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -3427,603 +3059,247 @@ export default function App() {
                                         )
                                       )
                                     }
-                                    className="absolute top-1 right-1 p-1 rounded bg-black/75 text-red-400 hover:text-red-300 opacity-90 cursor-pointer"
+                                    className="absolute top-0.5 right-0.5 p-1 rounded bg-black/80 text-red-400 cursor-pointer"
                                     title="Remove photo"
                                   >
-                                    <Trash2 size={11} />
+                                    <Trash2 size={10} />
                                   </button>
                                 </div>
                               ))}
                             </div>
                           )}
-                        </div>
 
-                        <ImageStyleControls
-                          compact
-                          style={prod.imageStyle}
-                          onChange={(nextStyle) =>
-                            setDraftUltraProducts(
-                              draftUltraProducts.map((p) => (p.id === prod.id ? { ...p, imageStyle: nextStyle } : p))
-                            )
-                          }
-                          themeColors={draftThemeColors}
-                          onOpenBgRemover={() =>
-                            setBgRemoverTarget({
-                              image: prod.image || '',
-                              label: `Product: ${prod.title}`,
-                              onApply: (url) =>
-                                setDraftUltraProducts((prev) =>
-                                  prev.map((p) => (p.id === prod.id ? { ...p, image: url } : p))
-                                ),
+                          <button
+                            type="button"
+                            onClick={() => setExpandedProductId(isExpanded ? null : prod.id)}
+                            className="text-xs font-semibold text-[#ebd2d8] flex items-center gap-1 cursor-pointer"
+                          >
+                            <span>{isExpanded ? 'Hide Image Style & Category' : 'Image Style & Category'}</span>
+                            {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                          </button>
+
+                          {isExpanded && (
+                            <div className="space-y-3 pt-1">
+                              <div>
+                                <label className="block text-xs font-semibold text-white/70 mb-1">Category</label>
+                                <input
+                                  type="text"
+                                  value={prod.category}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setDraftUltraProducts(draftUltraProducts.map((p) => (p.id === prod.id ? { ...p, category: val } : p)));
+                                  }}
+                                  className="w-full px-3 py-2 rounded-xl bg-black/45 border border-white/15 text-base sm:text-xs text-white"
+                                />
+                              </div>
+                              <ImageStyleControls
+                                compact
+                                style={prod.imageStyle}
+                                onChange={(nextStyle) =>
+                                  setDraftUltraProducts(
+                                    draftUltraProducts.map((p) => (p.id === prod.id ? { ...p, imageStyle: nextStyle } : p))
+                                  )
+                                }
+                                themeColors={draftThemeColors}
+                                onOpenBgRemover={() =>
+                                  setBgRemoverTarget({
+                                    image: prod.image || '',
+                                    label: `Product: ${prod.title}`,
+                                    onApply: (url) =>
+                                      setDraftUltraProducts((prev) =>
+                                        prev.map((p) => (p.id === prod.id ? { ...p, image: url } : p))
+                                      ),
+                                  })
+                                }
+                              />
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 6: THEME & ACCOUNT */}
+              {adminTab === 'colors' && (
+                <div className="space-y-5 min-w-0">
+                  <div>
+                    <h4 className="text-sm font-bold text-white mb-2">Studio Color Presets</h4>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      {[
+                        { name: 'Studio Clay', wine: '#785948', blush: '#eed8c9', cardBg: '#886451', cream: '#f8f1ec', wellnessBg: '#694C3D', wellnessIcon: '#f0d8c8' },
+                        { name: 'Light Oat Latte', wine: '#dac6b3', blush: '#6e4e3a', cardBg: '#e4d4c5', cream: '#2e2018', wellnessBg: '#cebaa7', wellnessIcon: '#3d2a1f' },
+                        { name: 'Warm Cashmere', wine: '#7d6251', blush: '#f5e6da', cardBg: '#8f7361', cream: '#fcf8f3', wellnessBg: '#886e5c', wellnessIcon: '#fbf0e6' },
+                        { name: 'Wine & Sage', wine: '#3f1220', blush: '#ebd2d8', cardBg: '#52192b', cream: '#efeee9', wellnessBg: '#637341', wellnessIcon: '#d1dee7' },
+                        { name: 'Nordic Sage', wine: '#2f3e35', blush: '#a3b19a', cardBg: '#3a4d40', cream: '#f4f6f4', wellnessBg: '#243329', wellnessIcon: '#c1d0c4' },
+                        { name: 'Espresso', wine: '#2b1d16', blush: '#c68b59', cardBg: '#3d281f', cream: '#fdfbf7', wellnessBg: '#211611', wellnessIcon: '#e5b892' },
+                        { name: 'Charcoal & Rose', wine: '#1c1c1e', blush: '#d4a5a5', cardBg: '#2c2c2e', cream: '#f2f2f7', wellnessBg: '#282428', wellnessIcon: '#f2c4c4' },
+                        { name: 'Obsidian Gold', wine: '#0f0f0f', blush: '#d4af37', cardBg: '#1a1a1a', cream: '#fcfbfa', wellnessBg: '#1c2419', wellnessIcon: '#e5c158' },
+                      ].map((preset) => (
+                        <button
+                          key={preset.name}
+                          type="button"
+                          onClick={() =>
+                            setDraftThemeColors({
+                              wine: preset.wine,
+                              blush: preset.blush,
+                              cardBg: preset.cardBg,
+                              cream: preset.cream,
+                              wellnessBg: preset.wellnessBg,
+                              wellnessIcon: preset.wellnessIcon,
+                              paletteVersion: STUDIO_CLAY_PALETTE_VERSION,
                             })
                           }
-                        />
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="flex justify-end">
-                    <button
-                      onClick={() => handleSaveAndApply('Ultra Collection')}
-                      className="px-6 py-3 rounded-full bg-[#ebd2d8] text-[#3d111e] font-extrabold text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer shadow-lg hover:bg-[#efeee9]"
-                    >
-                      <Save size={14} /> <span>Save &amp; Confirm Product</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 6: THEME COLORS */}
-              {adminTab === 'colors' && (
-                <div className="space-y-6">
-                  {/* Local Live Preview Banner */}
-                  <div className="p-5 rounded-2xl bg-[#141414] border border-white/15 space-y-3">
-                    <div className="flex items-center justify-between text-xs font-bold uppercase text-[#ebd2d8] tracking-wider">
-                      <span className="flex items-center gap-2"><Eye size={16} /> Local Palette Preview</span>
-                    </div>
-                    <div className="p-4 rounded-xl flex items-center justify-between border border-white/10" style={{ backgroundColor: draftThemeColors.wine, color: draftThemeColors.cream }}>
-                      <div>
-                        <span className="font-bold text-sm block">Theme Palette Live Test</span>
-                        <span className="text-xs italic" style={{ color: draftThemeColors.blush }}>Blush Accent Subtitle</span>
-                      </div>
-                      <div className="px-4 py-2 rounded-lg text-xs font-bold" style={{ backgroundColor: draftThemeColors.wellnessBg, color: draftThemeColors.wellnessIcon }}>
-                        Wellness Icon Tag
-                      </div>
+                          className={`p-3 rounded-2xl border text-left cursor-pointer flex flex-col justify-between min-h-[74px] ${
+                            draftThemeColors.wine === preset.wine && draftThemeColors.wellnessBg === preset.wellnessBg
+                              ? 'border-[#ebd2d8] bg-white/10 ring-1 ring-[#ebd2d8]'
+                              : 'border-white/10 bg-white/[0.03]'
+                          }`}
+                        >
+                          <span className="text-xs font-bold text-white truncate">{preset.name}</span>
+                          <div className="flex items-center gap-1.5 mt-2">
+                            <span className="w-3.5 h-3.5 rounded-full border border-white/25" style={{ backgroundColor: preset.wine }} />
+                            <span className="w-3.5 h-3.5 rounded-full border border-white/25" style={{ backgroundColor: preset.blush }} />
+                            <span className="w-3.5 h-3.5 rounded-full border border-white/25" style={{ backgroundColor: preset.wellnessBg }} />
+                          </div>
+                        </button>
+                      ))}
                     </div>
                   </div>
 
+                  {/* Custom Color Pickers */}
                   <div>
-                    <h4 className="text-sm font-bold uppercase tracking-wider text-white mb-1">Theme Colors &amp; Preset Palettes</h4>
-                    <p className="text-xs text-white/60">Choose from curated editorial palettes or customize individual section and icon colors.</p>
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
-                    {[
-                      { name: 'Studio Clay', wine: '#785948', blush: '#eed8c9', cardBg: '#886451', cream: '#f8f1ec', wellnessBg: '#694C3D', wellnessIcon: '#f0d8c8' },
-                      { name: 'Light Oat Latte', wine: '#dac6b3', blush: '#6e4e3a', cardBg: '#e4d4c5', cream: '#2e2018', wellnessBg: '#cebaa7', wellnessIcon: '#3d2a1f' },
-                      { name: 'Warm Cashmere', wine: '#7d6251', blush: '#f5e6da', cardBg: '#8f7361', cream: '#fcf8f3', wellnessBg: '#886e5c', wellnessIcon: '#fbf0e6' },
-                      { name: 'Wine & Sage', wine: '#3f1220', blush: '#ebd2d8', cardBg: '#52192b', cream: '#efeee9', wellnessBg: '#637341', wellnessIcon: '#d1dee7' },
-                      { name: 'Obsidian & Gold', wine: '#0f0f0f', blush: '#d4af37', cardBg: '#1a1a1a', cream: '#fcfbfa', wellnessBg: '#1c2419', wellnessIcon: '#e5c158' },
-                      { name: 'Nordic Sage', wine: '#2f3e35', blush: '#a3b19a', cardBg: '#3a4d40', cream: '#f4f6f4', wellnessBg: '#243329', wellnessIcon: '#c1d0c4' },
-                      { name: 'Navy & Copper', wine: '#0b1329', blush: '#b87333', cardBg: '#131f3d', cream: '#ffffff', wellnessBg: '#142838', wellnessIcon: '#e8a87c' },
-                      { name: 'Terracotta & Ochre', wine: '#4a2c2a', blush: '#e3bc9a', cardBg: '#5c3835', cream: '#fbf7f4', wellnessBg: '#3b2321', wellnessIcon: '#f2d1b3' },
-                      { name: 'Emerald & Champ.', wine: '#113222', blush: '#e6d5b8', cardBg: '#1b4d36', cream: '#f9f6f0', wellnessBg: '#0e291b', wellnessIcon: '#ebd2b2' },
-                      { name: 'Charcoal & Rose', wine: '#1c1c1e', blush: '#d4a5a5', cardBg: '#2c2c2e', cream: '#f2f2f7', wellnessBg: '#282428', wellnessIcon: '#f2c4c4' },
-                      { name: 'Plum & Lavender', wine: '#301934', blush: '#b57edc', cardBg: '#432448', cream: '#f9f5fa', wellnessBg: '#241228', wellnessIcon: '#d8b4e2' },
-                      { name: 'Espresso & Caramel', wine: '#2b1d16', blush: '#c68b59', cardBg: '#3d281f', cream: '#fdfbf7', wellnessBg: '#211611', wellnessIcon: '#e5b892' },
-                      { name: 'Minimalist Mono', wine: '#111111', blush: '#ffffff', cardBg: '#222222', cream: '#ffffff', wellnessBg: '#1a1a1a', wellnessIcon: '#e0e0e0' },
-                    ].map((preset) => (
-                      <button
-                        key={preset.name}
-                        onClick={() =>
-                          setDraftThemeColors({
-                            wine: preset.wine,
-                            blush: preset.blush,
-                            cardBg: preset.cardBg,
-                            cream: preset.cream,
-                            wellnessBg: preset.wellnessBg,
-                            wellnessIcon: preset.wellnessIcon,
-                            paletteVersion: STUDIO_CLAY_PALETTE_VERSION,
-                          })
-                        }
-                        className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between h-24 ${
-                          draftThemeColors.wine === preset.wine && draftThemeColors.wellnessBg === preset.wellnessBg
-                            ? 'border-[#ebd2d8] bg-white/10 ring-2 ring-[#ebd2d8]'
-                            : 'border-white/10 bg-[#141414]'
-                        }`}
-                      >
-                        <span className="text-[11px] font-bold uppercase text-white truncate">{preset.name}</span>
-                        <div className="flex items-center gap-1.5 mt-2">
-                          <span className="w-3.5 h-3.5 rounded-full border border-white/20" style={{ backgroundColor: preset.wine }} />
-                          <span className="w-3.5 h-3.5 rounded-full border border-white/20" style={{ backgroundColor: preset.blush }} />
-                          <span className="w-3.5 h-3.5 rounded-full border border-white/20" style={{ backgroundColor: preset.wellnessBg }} />
-                          <span className="w-3.5 h-3.5 rounded-full border border-white/20" style={{ backgroundColor: preset.wellnessIcon }} />
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Individual Section Color Controls */}
-                  <div className="border-t border-white/10 pt-6">
-                    <h5 className="text-xs font-bold uppercase tracking-wider text-white mb-4">Section &amp; Icon Color Customization</h5>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                      <div className="p-3.5 rounded-xl bg-[#141414] border border-white/10 flex items-center justify-between">
-                        <div>
-                          <span className="block text-xs font-bold uppercase text-white">Primary Page BG</span>
-                          <span className="text-[10px] text-white/50">{draftThemeColors.wine}</span>
-                        </div>
-                        <input
-                          type="color"
-                          value={draftThemeColors.wine}
-                          onChange={(e) => setDraftThemeColors({ ...draftThemeColors, wine: e.target.value, paletteVersion: STUDIO_CLAY_PALETTE_VERSION })}
-                          className="w-8 h-8 rounded-md cursor-pointer bg-transparent border-0"
-                        />
-                      </div>
-
-                      <div className="p-3.5 rounded-xl bg-[#141414] border border-white/10 flex items-center justify-between">
-                        <div>
-                          <span className="block text-xs font-bold uppercase text-white">Blush Accent</span>
-                          <span className="text-[10px] text-white/50">{draftThemeColors.blush}</span>
-                        </div>
-                        <input
-                          type="color"
-                          value={draftThemeColors.blush}
-                          onChange={(e) => setDraftThemeColors({ ...draftThemeColors, blush: e.target.value, paletteVersion: STUDIO_CLAY_PALETTE_VERSION })}
-                          className="w-8 h-8 rounded-md cursor-pointer bg-transparent border-0"
-                        />
-                      </div>
-
-                      <div className="p-3.5 rounded-xl bg-[#141414] border border-white/10 flex items-center justify-between">
-                        <div>
-                          <span className="block text-xs font-bold uppercase text-white">Wellness Section BG</span>
-                          <span className="text-[10px] text-white/50">{draftThemeColors.wellnessBg}</span>
-                        </div>
-                        <input
-                          type="color"
-                          value={draftThemeColors.wellnessBg}
-                          onChange={(e) => setDraftThemeColors({ ...draftThemeColors, wellnessBg: e.target.value, paletteVersion: STUDIO_CLAY_PALETTE_VERSION })}
-                          className="w-8 h-8 rounded-md cursor-pointer bg-transparent border-0"
-                        />
-                      </div>
-
-                      <div className="p-3.5 rounded-xl bg-[#141414] border border-white/10 flex items-center justify-between">
-                        <div>
-                          <span className="block text-xs font-bold uppercase text-white">Wellness Icon Tint</span>
-                          <span className="text-[10px] text-white/50">{draftThemeColors.wellnessIcon}</span>
-                        </div>
-                        <input
-                          type="color"
-                          value={draftThemeColors.wellnessIcon}
-                          onChange={(e) => setDraftThemeColors({ ...draftThemeColors, wellnessIcon: e.target.value, paletteVersion: STUDIO_CLAY_PALETTE_VERSION })}
-                          className="w-8 h-8 rounded-md cursor-pointer bg-transparent border-0"
-                        />
-                      </div>
-
-                      <div className="p-3.5 rounded-xl bg-[#141414] border border-white/10 flex items-center justify-between">
-                        <div>
-                          <span className="block text-xs font-bold uppercase text-white">Card Background</span>
-                          <span className="text-[10px] text-white/50">{draftThemeColors.cardBg}</span>
-                        </div>
-                        <input
-                          type="color"
-                          value={draftThemeColors.cardBg}
-                          onChange={(e) => setDraftThemeColors({ ...draftThemeColors, cardBg: e.target.value, paletteVersion: STUDIO_CLAY_PALETTE_VERSION })}
-                          className="w-8 h-8 rounded-md cursor-pointer bg-transparent border-0"
-                        />
-                      </div>
-
-                      <div className="p-3.5 rounded-xl bg-[#141414] border border-white/10 flex items-center justify-between">
-                        <div>
-                          <span className="block text-xs font-bold uppercase text-white">Cream Text</span>
-                          <span className="text-[10px] text-white/50">{draftThemeColors.cream}</span>
-                        </div>
-                        <input
-                          type="color"
-                          value={draftThemeColors.cream}
-                          onChange={(e) => setDraftThemeColors({ ...draftThemeColors, cream: e.target.value, paletteVersion: STUDIO_CLAY_PALETTE_VERSION })}
-                          className="w-8 h-8 rounded-md cursor-pointer bg-transparent border-0"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex justify-end">
-                    <button
-                      onClick={() => handleSaveAndApply('Theme Colors')}
-                      className="px-6 py-3 rounded-full bg-[#ebd2d8] text-[#3d111e] font-extrabold text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer shadow-lg hover:bg-[#efeee9]"
-                    >
-                      <Save size={14} /> <span>Save &amp; Confirm Theme Colors</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 7: SAVED FORMAT CODE SNAPSHOT */}
-              {adminTab === 'code' && (() => {
-                const draftSnapshot: StudioFormatSnapshot = {
-                  heroConfig: draftHeroConfig,
-                  sectionCopy: draftSectionCopy,
-                  qualifierBullets: draftQualifierBullets,
-                  themeColors: draftThemeColors,
-                  galleryFilter: draftGalleryFilter,
-                  textAnimStyle: draftTextAnimStyle,
-                  galleryItems: draftGalleryItems,
-                  blogPosts: draftBlogPosts,
-                  ultraProducts: draftUltraProducts,
-                };
-                const formattedCode = generateStudioFormatCode(draftSnapshot);
-                return (
-                  <div className="space-y-5">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div>
-                        <h4 className="text-sm font-bold uppercase tracking-wider text-white mb-1">Current Studio Format Code</h4>
-                        <p className="text-xs text-white/60">
-                          All layout presets, palette colors, animations, gallery tiles, journal posts, and gear captured as TypeScript code.
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <button
-                          onClick={async () => {
-                            try {
-                              await navigator.clipboard.writeText(formattedCode);
-                              setCodeCopied(true);
-                              setTimeout(() => setCodeCopied(false), 2000);
-                            } catch {
-                              // Fallback ignored
+                    <h4 className="text-sm font-bold text-white mb-2">Custom Colors</h4>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                      {[
+                        { key: 'wine' as const, label: 'Page BG' },
+                        { key: 'wellnessBg' as const, label: 'Wellness BG' },
+                        { key: 'cardBg' as const, label: 'Card BG' },
+                        { key: 'blush' as const, label: 'Accent' },
+                        { key: 'cream' as const, label: 'Main Text' },
+                        { key: 'wellnessIcon' as const, label: 'Icons' },
+                      ].map((item) => (
+                        <label
+                          key={item.key}
+                          className="p-3 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-between gap-2 cursor-pointer"
+                        >
+                          <span className="text-xs font-semibold text-white truncate">{item.label}</span>
+                          <input
+                            type="color"
+                            value={draftThemeColors[item.key]}
+                            onChange={(e) =>
+                              setDraftThemeColors({
+                                ...draftThemeColors,
+                                [item.key]: e.target.value,
+                                paletteVersion: STUDIO_CLAY_PALETTE_VERSION,
+                              })
                             }
-                          }}
-                          className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
-                        >
-                          {codeCopied ? <Check size={14} className="text-[#25D366]" /> : <Copy size={14} />}
-                          <span>{codeCopied ? 'Copied' : 'Copy Code'}</span>
-                        </button>
-                        <button
-                          onClick={() => {
-                            const blob = new Blob([formattedCode], { type: 'text/typescript' });
-                            const url = URL.createObjectURL(blob);
-                            const link = document.createElement('a');
-                            link.href = url;
-                            link.download = 'studioFormat.ts';
-                            link.click();
-                            URL.revokeObjectURL(url);
-                          }}
-                          className="px-4 py-2 rounded-xl bg-[#ebd2d8] text-[#3d111e] hover:bg-[#efeee9] text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shadow-md"
-                        >
-                          <Download size={14} />
-                          <span>Download .ts</span>
-                        </button>
-                        <button
-                          onClick={() => {
-                            setDraftHeroConfig({ ...DEFAULT_STUDIO_FORMAT.heroConfig });
-                            setDraftSectionCopy({ ...DEFAULT_STUDIO_FORMAT.sectionCopy });
-                            setDraftQualifierBullets([...DEFAULT_STUDIO_FORMAT.qualifierBullets]);
-                            setDraftThemeColors({ ...DEFAULT_STUDIO_FORMAT.themeColors });
-                            setDraftGalleryFilter(DEFAULT_STUDIO_FORMAT.galleryFilter);
-                            setDraftTextAnimStyle(DEFAULT_STUDIO_FORMAT.textAnimStyle);
-                            setDraftGalleryItems(JSON.parse(JSON.stringify(DEFAULT_STUDIO_FORMAT.galleryItems)));
-                            setDraftBlogPosts(JSON.parse(JSON.stringify(DEFAULT_STUDIO_FORMAT.blogPosts)));
-                            setDraftUltraProducts(JSON.parse(JSON.stringify(DEFAULT_STUDIO_FORMAT.ultraProducts)));
-                          }}
-                          className="px-3.5 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-300 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <RotateCcw size={14} />
-                          <span>Reset to Code Defaults</span>
-                        </button>
+                            className="w-8 h-8 rounded cursor-pointer bg-transparent border-0 shrink-0"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Simple Account & Reset */}
+                  <div className="p-3.5 sm:p-4 rounded-2xl bg-white/[0.04] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Cloud size={18} className={adminUser && isAdminVerified ? 'text-emerald-300 shrink-0' : 'text-white/50 shrink-0'} />
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-white truncate">
+                          {adminUser && isAdminVerified ? `Signed in: ${adminUser.email}` : 'Cloud Sync Account'}
+                        </div>
+                        <div className="text-[11px] text-white/55">
+                          {adminUser && isAdminVerified ? 'Live Firestore sync ready' : 'Sign in with Google to publish live'}
+                        </div>
                       </div>
                     </div>
 
-                    <pre className="p-4 sm:p-5 rounded-2xl bg-black/70 border border-white/15 text-[11px] sm:text-xs font-mono text-[#ebd2d8] overflow-x-auto max-h-[50vh] leading-relaxed">
-                      {formattedCode}
-                    </pre>
-                  </div>
-                );
-              })()}
-
-              {/* TAB 8: FIREBASE & AUTHENTICATION DIAGNOSTIC CENTER */}
-              {adminTab === 'firebase' && (
-                <div className="space-y-6">
-                  {/* Top Diagnostic Header & Trigger */}
-                  <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-black/80 via-[#202020] to-[#151515] border border-white/15 space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#ebd2d8]">
-                          <ShieldCheck size={16} />
-                          <span>Firebase & Auth Diagnostic Center</span>
-                        </div>
-                        <h4 className="text-base sm:text-lg font-bold text-white">
-                          Live Health Check & Domain Configuration
-                        </h4>
-                        <p className="text-xs text-white/70 max-w-2xl leading-relaxed">
-                          Verify Firestore database connectivity, troubleshoot domain authorization for Vercel/custom hosting, verify the Google sign-in provider, and export verified environment variables.
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {adminUser && isAdminVerified ? (
                         <button
                           type="button"
-                          disabled={isRunningDiagnostic}
-                          onClick={() => void handleRunDiagnostics()}
-                          className="px-4 py-2.5 rounded-xl bg-[#ebd2d8] text-[#3d111e] hover:bg-[#efeee9] text-xs font-bold uppercase tracking-wider flex items-center gap-2 cursor-pointer shadow-lg transition-all disabled:opacity-60"
+                          onClick={() => void signOutAdmin()}
+                          className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer"
                         >
-                          <RefreshCw size={14} className={isRunningDiagnostic ? 'animate-spin' : ''} />
-                          <span>{isRunningDiagnostic ? 'Testing Connection...' : 'Run Diagnostics'}</span>
+                          <LogOut size={13} />
+                          <span>Sign Out</span>
                         </button>
-                      </div>
-                    </div>
-
-                    {/* Diagnostic Summary Bar */}
-                    {isRunningDiagnostic && !diagnosticReport ? (
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-white/10">
-                        {[0, 1, 2].map((skIdx) => (
-                          <div key={skIdx} className="p-3 rounded-xl bg-black/40 border border-white/10 flex items-center gap-3">
-                            <SkeletonBox className="w-5 h-5 rounded-full shrink-0" />
-                            <div className="flex-1 space-y-1.5">
-                              <SkeletonBox className="h-2.5 w-20" />
-                              <SkeletonBox className="h-3.5 w-28" />
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : diagnosticReport && (
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-white/10">
-                        <div className="p-3 rounded-xl bg-black/40 border border-white/10 flex items-center gap-3">
-                          <Server className={diagnosticReport.firestoreConnected ? 'text-[#25D366]' : 'text-red-400'} size={20} />
-                          <div>
-                            <div className="text-[10px] uppercase font-bold text-white/50">Firestore DB</div>
-                            <div className="text-xs font-semibold text-white flex items-center gap-1.5">
-                              <span>{diagnosticReport.firestoreConnected ? 'Connected' : 'Offline / Error'}</span>
-                              {diagnosticReport.firestoreConnected && (
-                                <span className="text-[10px] text-[#25D366] font-mono">({diagnosticReport.firestoreLatencyMs}ms)</span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="p-3 rounded-xl bg-black/40 border border-white/10 flex items-center gap-3">
-                          <Globe className={diagnosticReport.domainAuthorizedStatus === 'authorized_by_default' ? 'text-[#25D366]' : 'text-amber-400'} size={20} />
-                          <div>
-                            <div className="text-[10px] uppercase font-bold text-white/50">Current Domain</div>
-                            <div className="text-xs font-semibold text-white truncate max-w-[180px]">
-                              {diagnosticReport.currentHostname}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="p-3 rounded-xl bg-black/40 border border-white/10 flex items-center gap-3">
-                          <User className={diagnosticReport.isAdmin ? 'text-[#25D366]' : 'text-amber-400'} size={20} />
-                          <div>
-                            <div className="text-[10px] uppercase font-bold text-white/50">Admin Session</div>
-                            <div className="text-xs font-semibold text-white truncate max-w-[180px]">
-                              {diagnosticReport.currentUserEmail || 'Not Signed In'}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* SECTION 1: DOMAIN AUTHORIZATION HELPER (Fixes auth/unauthorized-domain) */}
-                  <div className="p-5 rounded-2xl bg-black/50 border border-white/15 space-y-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#ebd2d8]">
-                          <Globe size={15} />
-                          <span>1. Authorized Domains Setup (Fixes "auth/unauthorized-domain")</span>
-                        </div>
-                        <p className="text-xs text-white/70 mt-1 leading-relaxed">
-                          Firebase Authentication strictly blocks Google Sign-In popups on any domain that is not registered in your project's Authorized domains list.
-                        </p>
-                      </div>
-                      <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${
-                        typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' || window.location.hostname.endsWith('.firebaseapp.com'))
-                          ? 'bg-green-500/20 text-green-300 border border-green-500/30'
-                          : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                      }`}>
-                        {typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' || window.location.hostname.endsWith('.firebaseapp.com'))
-                          ? 'Localhost / Default'
-                          : 'Live / Custom Domain'}
-                      </span>
-                    </div>
-
-                    <div className="p-3.5 rounded-xl bg-[#181818] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div>
-                        <span className="text-[10px] uppercase tracking-wider text-white/50 block font-bold">Detected Hostname</span>
-                        <code className="text-sm font-mono text-[#ebd2d8] font-bold">
-                          {typeof window !== 'undefined' ? window.location.hostname : 'localhost'}
-                        </code>
-                      </div>
-                      <div className="flex items-center gap-2">
+                      ) : (
                         <button
                           type="button"
-                          onClick={async () => {
-                            try {
-                              await navigator.clipboard.writeText(typeof window !== 'undefined' ? window.location.hostname : '');
-                              setDomainCopied(true);
-                              setTimeout(() => setDomainCopied(false), 2000);
-                            } catch {
-                              // Ignore
-                            }
-                          }}
-                          className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+                          onClick={() => void handleAdminSignIn()}
+                          className="px-3.5 py-2 rounded-xl bg-[#ebd2d8] text-[#3d111e] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                         >
-                          {domainCopied ? <Check size={14} className="text-[#25D366]" /> : <Copy size={14} />}
-                          <span>{domainCopied ? 'Copied Hostname' : 'Copy Hostname'}</span>
+                          <LogIn size={13} />
+                          <span>Sign In Google</span>
                         </button>
-                        <a
-                          href={FIREBASE_CONSOLE_URLS.authorizedDomains}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-4 py-2 rounded-xl bg-[#ebd2d8] text-[#3d111e] hover:bg-[#efeee9] text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shadow-md"
-                        >
-                          <span>Open Authorized Domains</span>
-                          <ExternalLink size={13} />
-                        </a>
-                      </div>
-                    </div>
-
-                    <div className="text-xs text-white/60 space-y-1.5 pl-2 border-l-2 border-[#ebd2d8]/40">
-                      <p className="font-semibold text-white/80">3-Step Resolution for Vercel or Custom Domains:</p>
-                      <ol className="list-decimal list-inside space-y-1 text-white/70">
-                        <li>Click <strong>Copy Hostname</strong> above to copy your domain.</li>
-                        <li>Click <strong>Open Authorized Domains</strong> to go directly to <em>Firebase Console → Authentication → Settings</em>.</li>
-                        <li>Under <em>Authorized domains</em>, click <strong>Add domain</strong>, paste the copied hostname (without <code>https://</code> or trailing slashes), and click <strong>Save</strong>.</li>
-                      </ol>
-                    </div>
-                  </div>
-
-                  {/* SECTION 2: GOOGLE SIGN-IN PROVIDER VERIFICATION (Fixes auth/operation-not-allowed) */}
-                  <div className="p-5 rounded-2xl bg-black/50 border border-white/15 space-y-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#ebd2d8]">
-                          <Key size={15} />
-                          <span>2. Google Sign-In Provider (Fixes "auth/operation-not-allowed")</span>
-                        </div>
-                        <p className="text-xs text-white/70 mt-1 leading-relaxed">
-                          In Firebase Authentication, Google must be enabled as a sign-in provider with a project support email set.
-                        </p>
-                      </div>
-                      <a
-                        href={FIREBASE_CONSOLE_URLS.signInProviders}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shrink-0"
-                      >
-                        <span>Open Sign-In Methods</span>
-                        <ExternalLink size={12} />
-                      </a>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div className="p-3.5 rounded-xl bg-[#181818] border border-white/10 space-y-1.5">
-                        <span className="text-[10px] uppercase font-bold text-white/50 block">Authorized Studio Admin Email</span>
-                        <div className="text-sm font-mono text-[#ebd2d8] font-bold">{ADMIN_EMAIL}</div>
-                        <p className="text-[11px] text-white/60">
-                          Firestore rules grant write permissions exclusively to this email or verified admins.
-                        </p>
-                      </div>
-
-                      <div className="p-3.5 rounded-xl bg-[#181818] border border-white/10 space-y-2">
-                        <span className="text-[10px] uppercase font-bold text-white/50 block">Current Google Authentication</span>
-                        {adminUser ? (
-                          <div className="flex items-center justify-between gap-2">
-                            <div>
-                              <div className="text-xs font-bold text-white truncate">{adminUser.email}</div>
-                              <span className={`text-[10px] font-bold uppercase tracking-wider ${isAdminVerified ? 'text-[#25D366]' : 'text-amber-400'}`}>
-                                {isAdminVerified ? 'Verified Studio Admin ✓' : 'Unprivileged User Account'}
-                              </span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => void signOutAdmin()}
-                              className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[10px] font-bold uppercase tracking-wider cursor-pointer"
-                            >
-                              Sign Out
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs text-white/50 italic">No admin signed in</span>
-                            <button
-                              type="button"
-                              onClick={() => void handleAdminSignIn()}
-                              className="px-3.5 py-1.5 rounded-lg bg-[#ebd2d8] text-[#3d111e] hover:bg-[#efeee9] text-[10px] font-bold uppercase tracking-wider cursor-pointer shadow"
-                            >
-                              Sign In with Google
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="text-xs text-white/60 space-y-1.5 pl-2 border-l-2 border-[#ebd2d8]/40">
-                      <p className="font-semibold text-white/80">How to Enable Google Provider:</p>
-                      <ol className="list-decimal list-inside space-y-1 text-white/70">
-                        <li>Go to <em>Firebase Console → Authentication → Sign-in method</em>.</li>
-                        <li>Click <strong>Google</strong> in the provider list.</li>
-                        <li>Switch <strong>Enable</strong> toggle to ON.</li>
-                        <li>Select <code>{ADMIN_EMAIL}</code> as Project support email and click <strong>Save</strong>.</li>
-                      </ol>
-                    </div>
-                  </div>
-
-                  {/* SECTION 3: VERCEL ENVIRONMENT VARIABLES */}
-                  <div className="p-5 rounded-2xl bg-black/50 border border-white/15 space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div>
-                        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#ebd2d8]">
-                          <Server size={15} />
-                          <span>3. Vercel & Production Environment Variables</span>
-                        </div>
-                        <p className="text-xs text-white/70 mt-1 leading-relaxed">
-                          If your git repository contains <code>firebase-applet-config.json</code>, Vercel bundles it automatically without extra environment variables. If you configure env vars in Vercel, they must match these exact keys:
-                        </p>
-                      </div>
+                      )}
                       <button
                         type="button"
-                        onClick={async () => {
-                          try {
-                            await navigator.clipboard.writeText(VERCEL_ENV_CONFIG_SNIPPET);
-                            setEnvCopied(true);
-                            setTimeout(() => setEnvCopied(false), 2000);
-                          } catch {
-                            // Ignore
-                          }
+                        onClick={() => {
+                          setDraftHeroConfig({ ...DEFAULT_STUDIO_FORMAT.heroConfig });
+                          setDraftSectionCopy({ ...DEFAULT_STUDIO_FORMAT.sectionCopy });
+                          setDraftQualifierBullets([...DEFAULT_STUDIO_FORMAT.qualifierBullets]);
+                          setDraftThemeColors({ ...DEFAULT_STUDIO_FORMAT.themeColors });
+                          setDraftGalleryFilter(DEFAULT_STUDIO_FORMAT.galleryFilter);
+                          setDraftTextAnimStyle(DEFAULT_STUDIO_FORMAT.textAnimStyle);
+                          setDraftGalleryItems(JSON.parse(JSON.stringify(DEFAULT_STUDIO_FORMAT.galleryItems)));
+                          setDraftBlogPosts(JSON.parse(JSON.stringify(DEFAULT_STUDIO_FORMAT.blogPosts)));
+                          setDraftUltraProducts(JSON.parse(JSON.stringify(DEFAULT_STUDIO_FORMAT.ultraProducts)));
+                          showToast('success', 'Restored default studio settings to draft');
                         }}
-                        className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shrink-0"
+                        className="px-3 py-2 rounded-xl bg-red-500/15 text-red-300 text-xs font-semibold flex items-center gap-1 cursor-pointer"
                       >
-                        {envCopied ? <Check size={14} className="text-[#25D366]" /> : <Copy size={14} />}
-                        <span>{envCopied ? 'Copied Env Vars' : 'Copy All 7 Env Vars'}</span>
+                        <RotateCcw size={13} />
+                        <span>Reset</span>
                       </button>
-                    </div>
-
-                    <pre className="p-4 rounded-xl bg-black border border-white/10 font-mono text-[11px] sm:text-xs text-[#ebd2d8] leading-relaxed overflow-x-auto">
-                      {VERCEL_ENV_CONFIG_SNIPPET}
-                    </pre>
-
-                    <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200/90 leading-relaxed">
-                      <strong>Critical Note on Database ID:</strong> Do not set <code>VITE_FIREBASE_DATABASE_ID</code> to <code>(default)</code> in Vercel. This project uses the named database <code>{firebaseConfig.firestoreDatabaseId}</code>.
                     </div>
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Modal Footer */}
-            <div
-              className="px-4 py-3 sm:px-8 sm:py-4 border-t flex items-center justify-between gap-3 backdrop-blur-md"
-              style={{
-                backgroundColor: isLightHexColor(themeColors.wine)
-                  ? 'rgba(34, 24, 18, 0.65)'
-                  : hexToRgba(themeColors.wine, 0.55),
-                borderColor: hexToRgba(themeColors.blush, 0.2),
-              }}
-            >
-              <span className="hidden sm:inline text-xs text-white/50">
-                {adminUser && isAdminVerified
-                  ? `Connected to Firestore as ${adminUser.email} • Live sync active`
-                  : `Draft edits preview locally • Sign in (${ADMIN_EMAIL}) when saving to sync across all devices`}
-              </span>
-              <div className="flex items-center gap-2.5 sm:gap-3 w-full sm:w-auto justify-end">
-                <button
-                  onClick={() => setIsAdminOpen(false)}
-                  className="flex-1 sm:flex-none px-4 py-2.5 sm:px-5 rounded-full bg-white/10 text-white text-xs font-bold uppercase tracking-wider hover:bg-white/20 transition-all cursor-pointer"
-                >
-                  Close
-                </button>
-                <button
-                  type="button"
-                  disabled={isSavingCloud}
-                  onClick={async () => {
-                    const ok = await handleSaveAndApply();
-                    if (ok) setIsAdminOpen(false);
-                  }}
-                  className="flex-1 sm:flex-none px-5 py-2.5 sm:px-6 rounded-full bg-[#ebd2d8] text-[#3d111e] text-xs font-bold uppercase tracking-wider shadow-lg hover:bg-[#efeee9] disabled:opacity-60 transition-all cursor-pointer disabled:cursor-wait flex items-center justify-center gap-1.5"
-                >
-                  <Save size={14} />
-                  <span>{isSavingCloud ? 'Syncing...' : 'Save & Close'}</span>
-                </button>
+            {/* Modal Footer (Automatically hides on mobile while software keyboard is open) */}
+            {!(adminViewport?.keyboardOpen) && (
+              <div
+                className="px-4 py-3 sm:px-6 sm:py-3.5 border-t flex items-center justify-between gap-2.5 backdrop-blur-md shrink-0"
+                style={{
+                  backgroundColor: isLightHexColor(themeColors.wine)
+                    ? 'rgba(34, 24, 18, 0.72)'
+                    : hexToRgba(themeColors.wine, 0.62),
+                  borderColor: hexToRgba(themeColors.blush, 0.18),
+                }}
+              >
+                <span className="hidden sm:inline text-xs text-white/55 truncate">
+                  {adminUser && isAdminVerified
+                    ? `Connected as ${adminUser.email}`
+                    : `Sign in (${ADMIN_EMAIL}) when saving live`}
+                </span>
+                <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setIsAdminOpen(false)}
+                    className="flex-1 sm:flex-none px-4 py-2.5 rounded-full bg-white/10 text-white text-xs font-bold hover:bg-white/20 cursor-pointer min-h-[42px]"
+                  >
+                    Close
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isSavingCloud}
+                    onClick={async () => {
+                      const ok = await handleSaveAndApply();
+                      if (ok) setIsAdminOpen(false);
+                    }}
+                    className="flex-1 sm:flex-none px-5 py-2.5 rounded-full bg-[#ebd2d8] text-[#3d111e] text-xs font-bold shadow-lg hover:bg-[#efeee9] disabled:opacity-60 cursor-pointer disabled:cursor-wait flex items-center justify-center gap-1.5 min-h-[42px]"
+                  >
+                    <Save size={14} />
+                    <span>{isSavingCloud ? 'Saving...' : 'Save & Close'}</span>
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
       )}

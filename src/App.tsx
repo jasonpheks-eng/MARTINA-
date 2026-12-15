@@ -206,6 +206,8 @@ export default function App() {
   };
 
   // Ultra Collection Horizontal Rail State & Handlers
+  const ultraSectionRef = useRef<HTMLElement | null>(null);
+  const [ultraSectionInView, setUltraSectionInView] = useState(true);
   const ultraRailRef = useRef<HTMLDivElement | null>(null);
   const ultraProgressBarRef = useRef<HTMLDivElement | null>(null);
   const ultraRailRafRef = useRef<number | null>(null);
@@ -300,6 +302,7 @@ export default function App() {
 
   const handleUltraRailMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.button !== 0 || !ultraRailRef.current) return;
+    if (typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches) return;
     const now = performance.now();
     ultraDragStateRef.current = {
       active: true,
@@ -355,6 +358,35 @@ export default function App() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    const node = ultraSectionRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') {
+      setUltraSectionInView(true);
+      return;
+    }
+    const rect = node.getBoundingClientRect();
+    if (rect.top < window.innerHeight * 0.95) {
+      setUltraSectionInView(true);
+      return;
+    }
+    setUltraSectionInView(false);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setUltraSectionInView(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.06 }
+    );
+    observer.observe(node);
+    const safetyTimer = window.setTimeout(() => setUltraSectionInView(true), 1200);
+    return () => {
+      window.clearTimeout(safetyTimer);
+      observer.disconnect();
+    };
+  }, [isCloudHydrating]);
 
   const [galleryFilter, setGalleryFilter] = useState<GalleryFilterMode>(
     initialCache.galleryFilter || DEFAULT_STUDIO_FORMAT.galleryFilter
@@ -874,6 +906,8 @@ export default function App() {
   const handleSmoothAnchorClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     if (!href.startsWith('#')) return;
     const id = href.slice(1);
+    document.documentElement.style.overflow = '';
+    document.body.style.overflow = '';
     if (!id) {
       e.preventDefault();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -882,7 +916,9 @@ export default function App() {
     const target = document.getElementById(id);
     if (target) {
       e.preventDefault();
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      window.requestAnimationFrame(() => {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
     }
   };
 
@@ -1413,8 +1449,9 @@ export default function App() {
 
         {/* Ultra Collection */}
         <section
+          ref={ultraSectionRef}
           id="ultra-collection"
-          className="px-4 sm:px-6 lg:px-16 py-14 sm:py-28 border-t overflow-x-clip"
+          className="px-4 sm:px-6 lg:px-16 py-14 sm:py-28 border-t"
           style={{
             backgroundColor: themeColors.wine,
             backgroundImage: isLightHexColor(themeColors.wine)
@@ -1428,7 +1465,11 @@ export default function App() {
             <UltraCollectionSkeleton themeColors={themeColors} />
           ) : (
             <div className="max-w-6xl mx-auto space-y-4 sm:space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div
+              className={`flex flex-col sm:flex-row sm:items-end justify-between gap-4 transition-all duration-700 ease-out ${
+                ultraSectionInView ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'
+              }`}
+            >
               <div>
                 <h2 className="text-3xl sm:text-6xl font-extrabold uppercase tracking-tight leading-none" style={{ color: themeColors.cream }}>
                   {sectionCopy.ultraTitle}
@@ -1501,10 +1542,11 @@ export default function App() {
               onScroll={handleUltraRailScroll}
               onMouseDown={handleUltraRailMouseDown}
               onDragStart={(e) => e.preventDefault()}
-              className={`-mx-4 px-4 sm:mx-0 sm:px-0 flex overflow-x-auto gap-4 sm:gap-6 lg:gap-7 pb-4 scrollbar-none touch-pan-x overscroll-x-contain overscroll-y-auto select-none ${
-                isDraggingUltraRail ? 'cursor-grabbing' : 'cursor-grab'
+              className={`relative -mx-4 px-4 sm:mx-0 sm:px-0 flex overflow-x-auto overflow-y-hidden scroll-pl-4 sm:scroll-pl-0 gap-4 sm:gap-6 lg:gap-7 pb-4 scrollbar-none smooth-rail-x select-none ${
+                isDraggingUltraRail ? 'cursor-grabbing' : 'cursor-grab snap-x snap-proximity'
               }`}
               style={{
+                touchAction: 'pan-x pan-y',
                 scrollbarWidth: 'none',
                 msOverflowStyle: 'none',
                 WebkitOverflowScrolling: 'touch',
@@ -1512,15 +1554,7 @@ export default function App() {
             >
               {ultraProducts.map((product, idx) => {
                 const prodStyled = getImageStyleProps(product.imageStyle, themeColors);
-                const isSecondaryScraperTile =
-                  product.image?.includes('ultra_scraper_solid');
-                const tileFitClass = product.imageStyle?.fit
-                  ? product.imageStyle.fit === 'contain'
-                    ? 'object-contain'
-                    : 'object-cover'
-                  : isSecondaryScraperTile
-                  ? 'object-contain'
-                  : 'object-cover';
+                const tileFitClass = 'object-cover';
                 const allPhotos = Array.from(
                   new Set([product.image, ...(product.additionalImages || [])].filter(Boolean))
                 );
@@ -1555,8 +1589,14 @@ export default function App() {
                         openProductShowcase();
                       }
                     }}
-                    className="w-[84vw] sm:w-[360px] md:w-[390px] lg:w-[410px] shrink-0 snap-start group flex flex-col justify-between border overflow-hidden cursor-pointer shadow-2xl transition-[transform,border-color,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:border-white/60 focus:outline-none focus:ring-2 focus:ring-white/40"
-                    style={{ backgroundColor: `${themeColors.cardBg}80`, borderColor: `${themeColors.cream}18` }}
+                    className={`w-[84vw] sm:w-[360px] md:w-[390px] lg:w-[410px] shrink-0 snap-start group flex flex-col justify-between border overflow-hidden cursor-pointer shadow-2xl transition-[transform,opacity,border-color,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:border-white/60 focus:outline-none focus:ring-2 focus:ring-white/40 ${
+                      ultraSectionInView ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'
+                    }`}
+                    style={{
+                      backgroundColor: `${themeColors.cardBg}80`,
+                      borderColor: `${themeColors.cream}18`,
+                      transitionDelay: `${Math.min(idx * 80, 320)}ms`,
+                    }}
                   >
                     <div>
                       <div
@@ -1653,7 +1693,7 @@ export default function App() {
 
         {/* Footer */}
         <footer
-          className="px-4 sm:px-6 lg:px-16 py-8 sm:py-12 border-t text-[11px] sm:text-xs"
+          className="px-4 sm:px-6 lg:px-16 py-8 pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:py-12 border-t text-[11px] sm:text-xs"
           style={{
             backgroundColor: themeColors.wine,
             backgroundImage: isLightHexColor(themeColors.wine)
@@ -1668,9 +1708,9 @@ export default function App() {
               <span>Boutique Reformer &amp; Private Coaching Studio</span>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6">
-              <a href="#" className="hover:opacity-100 transition-opacity">Privacy Policy</a>
-              <a href="#" className="hover:opacity-100 transition-opacity">Terms of Service</a>
-              <a href="#" className="hover:opacity-100 transition-opacity">Studio Location</a>
+              <a href="#privacy" onClick={(e) => e.preventDefault()} className="hover:opacity-100 transition-opacity">Privacy Policy</a>
+              <a href="#terms" onClick={(e) => e.preventDefault()} className="hover:opacity-100 transition-opacity">Terms of Service</a>
+              <a href="#location" onClick={(e) => e.preventDefault()} className="hover:opacity-100 transition-opacity">Studio Location</a>
             </div>
             <div className="flex items-center justify-center md:justify-end gap-3">
               <button
@@ -1805,7 +1845,7 @@ export default function App() {
           <div
             onClick={(e) => e.stopPropagation()}
             className="relative w-full max-w-2xl max-h-[90dvh] overflow-y-auto overscroll-contain rounded-2xl sm:rounded-3xl p-5 sm:p-10 border animate-in fade-in zoom-in-95 duration-300"
-            style={getThemeGlassStyle(themeColors)}
+            style={{ ...getThemeGlassStyle(themeColors), WebkitOverflowScrolling: 'touch' }}
           >
             <div
               aria-hidden="true"
@@ -2005,8 +2045,8 @@ export default function App() {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-4xl h-[100dvh] sm:h-auto sm:max-h-[90vh] overflow-y-auto overscroll-contain grid grid-cols-1 md:grid-cols-12 rounded-none sm:rounded-3xl border-0 sm:border"
-              style={getThemeGlassStyle(themeColors)}
+              className="relative w-full max-w-4xl max-h-[100dvh] sm:h-auto sm:max-h-[90vh] overflow-y-auto overscroll-contain grid grid-cols-1 md:grid-cols-12 rounded-none sm:rounded-3xl border-0 sm:border"
+              style={{ ...getThemeGlassStyle(themeColors), WebkitOverflowScrolling: 'touch' }}
             >
               <div
                 aria-hidden="true"
@@ -3334,7 +3374,10 @@ export default function App() {
       {/* 1:1 CONSULTATION BOOKING MODAL */}
       {isBookingOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-md">
-          <div className="relative w-full max-w-xl max-h-[90dvh] overflow-y-auto bg-[#f6f1ea] text-[#4f3a2e] rounded-2xl sm:rounded-3xl shadow-2xl p-5 sm:p-10">
+          <div
+            className="relative w-full max-w-xl max-h-[90dvh] overflow-y-auto overscroll-contain bg-[#f6f1ea] text-[#4f3a2e] rounded-2xl sm:rounded-3xl shadow-2xl p-5 sm:p-10"
+            style={{ WebkitOverflowScrolling: 'touch' }}
+          >
             <button onClick={() => setIsBookingOpen(false)} className="absolute top-4 right-4 sm:top-6 sm:right-6 p-2 rounded-full bg-[#4f3a2e]/5 text-[#4f3a2e] hover:bg-[#4f3a2e]/10 cursor-pointer">
               <X size={18} />
             </button>

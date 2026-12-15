@@ -209,8 +209,11 @@ function ArticleCoverImage({
         alt={alt}
         referrerPolicy="no-referrer"
         onImageError={() => setHasError(true)}
-        className={`${className} ${styled.fitClass} ${styled.roundedClass}`}
+        className={`w-full h-full object-cover ${className} ${styled.fitClass} ${styled.roundedClass}`}
         style={{
+          width: '100%',
+          height: '100%',
+          objectFit: 'cover',
           ...(styled.imgStyle as React.CSSProperties),
           transform: combinedTransform,
           willChange: parallaxY !== 0 ? 'transform' : undefined,
@@ -263,9 +266,9 @@ function JournalCardMedia({
         alt={title}
         themeColors={themeColors}
         imageStyle={imageStyle}
-        className={`w-full h-full filter brightness-95 transition-transform duration-700 ease-out ${
+        className={`w-full h-full object-cover filter brightness-95 transition-transform duration-700 ease-out ${
           isUltraPortrait ? 'object-[center_28%]' : 'object-center'
-        } ${isMatchaLetterbox ? 'scale-[1.16] group-hover:scale-[1.2]' : 'group-hover:scale-105'}`}
+        } group-hover:scale-105`}
       />
     );
   }
@@ -277,7 +280,6 @@ function JournalCardMedia({
     >
       {photos.map((photoSrc, photoIdx) => {
         const isUltraPortrait = photoSrc?.includes('1_9a57f70a');
-        const isMatchaLetterbox = photoSrc?.includes('2_64ef2d00');
         return (
           <div key={`${photoSrc}-${photoIdx}`} className="w-full h-full shrink-0 overflow-hidden">
             <ArticleCoverImage
@@ -285,9 +287,9 @@ function JournalCardMedia({
               alt={`${title}${photoIdx > 0 ? ` (${photoIdx + 1})` : ''}`}
               themeColors={themeColors}
               imageStyle={imageStyle}
-              className={`w-full h-full filter brightness-95 transition-transform duration-700 ease-out ${
+              className={`w-full h-full object-cover filter brightness-95 transition-transform duration-700 ease-out ${
                 isUltraPortrait ? 'object-[center_28%]' : 'object-center'
-              } ${isMatchaLetterbox ? 'scale-[1.16]' : ''}`}
+              }`}
             />
           </div>
         );
@@ -500,6 +502,7 @@ export function JournalSection({
 
   const handleRailMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.button !== 0 || !railRef.current) return;
+    if (typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches) return;
     const now = performance.now();
     dragStateRef.current = {
       active: true,
@@ -618,7 +621,7 @@ export function JournalSection({
       <section
         ref={sectionRef}
         id="blog"
-        className="px-4 sm:px-6 lg:px-16 py-14 sm:py-28 border-t overflow-x-clip"
+        className="px-4 sm:px-6 lg:px-16 py-14 sm:py-28 border-t"
         style={{
           backgroundColor: themeColors.wine,
           backgroundImage: isLightHexColor(themeColors.wine)
@@ -765,10 +768,11 @@ export function JournalSection({
                 onScroll={handleRailScroll}
                 onMouseDown={handleRailMouseDown}
                 onDragStart={(e) => e.preventDefault()}
-                className={`-mx-4 px-4 sm:mx-0 sm:px-0 flex overflow-x-auto gap-4 sm:gap-6 lg:gap-7 pb-4 scrollbar-none touch-pan-x overscroll-x-contain overscroll-y-auto select-none ${
+                className={`-mx-4 px-4 sm:mx-0 sm:px-0 flex overflow-x-auto overflow-y-hidden snap-x snap-proximity scroll-pl-4 sm:scroll-pl-0 gap-4 sm:gap-6 lg:gap-7 pb-4 scrollbar-none smooth-rail-x select-none ${
                   isDraggingRail ? 'cursor-grabbing' : 'cursor-grab'
                 }`}
                 style={{
+                  touchAction: 'pan-x pan-y',
                   scrollbarWidth: 'none',
                   msOverflowStyle: 'none',
                   WebkitOverflowScrolling: 'touch',
@@ -818,7 +822,7 @@ export function JournalSection({
                       }}
                     >
                       <div>
-                        <div className="relative h-64 sm:h-80 lg:h-[340px] rounded-[20px] overflow-hidden bg-[#7a5b49]">
+                        <div className="relative h-64 sm:h-80 lg:h-[340px] w-full rounded-t-[28px] overflow-hidden bg-[#7a5b49]">
                           <JournalCardMedia
                             photos={allPostPhotos}
                             title={post.title}
@@ -866,7 +870,7 @@ export function JournalSection({
                           )}
                         </div>
 
-                        <div className="px-2 sm:px-2.5 pt-5">
+                        <div className="p-5 sm:p-6">
                           {postPillar.hasPillarOrIcon ? (
                             <div className="flex items-center gap-2 text-[11.5px] font-medium text-white/85 mb-2.5 min-w-0">
                               <span className="w-5 h-5 rounded-full bg-white/15 flex items-center justify-center shrink-0">

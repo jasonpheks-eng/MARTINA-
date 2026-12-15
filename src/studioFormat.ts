@@ -859,7 +859,7 @@ export function getImageStyleProps(
     resolveImageBgColor(s.bgColor, themeColors) ||
     (s.matchTheme ? themeColors.cardBg : undefined);
 
-  const fitClass = s.fit === 'contain' ? 'object-contain' : 'object-cover';
+  const fitClass = 'object-cover';
   const roundedClass =
     s.rounded === 'full' ? 'rounded-full' : s.rounded === 'md' ? 'rounded-xl' : '';
 

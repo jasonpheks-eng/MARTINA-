@@ -75,13 +75,13 @@ export function ArticleBodyRenderer({ content, themeColors }: ArticleBodyRendere
   }, [content]);
 
   return (
-    <div className="space-y-5 max-w-[65ch]">
+    <div className="space-y-3.5 max-w-[64ch]">
       {blocks.map((block, index) => {
         if (block.type === 'heading') {
           return (
             <h3
               key={index}
-              className="pt-3 text-lg sm:text-2xl font-extrabold uppercase tracking-tight leading-snug"
+              className="pt-2 text-base sm:text-xl font-semibold tracking-[-0.015em] leading-snug"
               style={{ color: themeColors.cream }}
             >
               {block.text}
@@ -92,9 +92,9 @@ export function ArticleBodyRenderer({ content, themeColors }: ArticleBodyRendere
           return (
             <blockquote
               key={index}
-              className="my-6 py-4 border-y font-serif italic text-base sm:text-xl leading-relaxed"
+              className="my-4 py-3 px-4 rounded-xl border-l-2 bg-white/[0.04] italic text-sm sm:text-base leading-relaxed"
               style={{
-                borderColor: `${themeColors.blush}35`,
+                borderColor: themeColors.blush,
                 color: themeColors.blush,
               }}
             >
@@ -106,22 +106,22 @@ export function ArticleBodyRenderer({ content, themeColors }: ArticleBodyRendere
           return (
             <hr
               key={index}
-              className="my-6 border-0 h-px"
-              style={{ backgroundColor: `${themeColors.cream}20` }}
+              className="my-4 border-0 h-px"
+              style={{ backgroundColor: `${themeColors.cream}18` }}
             />
           );
         }
         if (block.type === 'list') {
           return (
-            <ul key={index} className="space-y-2.5 pl-1">
+            <ul key={index} className="space-y-2 pl-1">
               {block.items.map((item, itemIdx) => (
                 <li
                   key={itemIdx}
-                  className="flex items-start gap-3 text-sm sm:text-base leading-relaxed"
-                  style={{ color: `${themeColors.cream}e6` }}
+                  className="flex items-start gap-2.5 text-[13.5px] sm:text-[15px] leading-relaxed"
+                  style={{ color: `${themeColors.cream}eb` }}
                 >
                   <span
-                    className="mt-2 w-1.5 h-1.5 shrink-0"
+                    className="mt-2 w-1.5 h-1.5 rounded-full shrink-0"
                     style={{ backgroundColor: themeColors.blush }}
                   />
                   <span>{item}</span>
@@ -133,8 +133,8 @@ export function ArticleBodyRenderer({ content, themeColors }: ArticleBodyRendere
         return (
           <p
             key={index}
-            className="text-sm sm:text-base leading-[1.7] font-hn"
-            style={{ color: `${themeColors.cream}e6` }}
+            className="text-[13.5px] sm:text-[15px] leading-[1.68] font-hn"
+            style={{ color: `${themeColors.cream}eb` }}
           >
             {block.text}
           </p>
@@ -796,27 +796,35 @@ export function JournalSection({
                         if (dragStateRef.current.moved) return;
                         onSelectPost(post);
                       }}
-                      className={`group shrink-0 snap-start flex flex-col justify-between rounded-none border overflow-hidden p-4 sm:p-7 transition-[transform,opacity,border-color,box-shadow] duration-500 ease-out shadow-2xl hover:-translate-y-1 hover:border-white/60 cursor-pointer w-[82vw] sm:w-[400px] lg:w-[445px] ${
+                      className={`group shrink-0 snap-start flex flex-col justify-between rounded-[26px] border overflow-hidden p-3.5 sm:p-4 transition-[transform,opacity,border-color,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:border-white/55 cursor-pointer w-[82vw] sm:w-[390px] lg:w-[425px] ${
                         sectionInView
                           ? 'opacity-100 translate-y-0'
                           : 'opacity-0 translate-y-8'
                       }`}
                       style={{
-                        backgroundColor: '#483024',
-                        backgroundImage:
-                          'linear-gradient(160deg, rgba(84, 57, 43, 0.96) 0%, rgba(56, 37, 28, 0.98) 100%)',
+                        backgroundColor: 'rgba(148, 112, 91, 0.72)',
+                        backgroundImage: [
+                          'linear-gradient(135deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.08) 26%, transparent 52%)',
+                          'linear-gradient(165deg, rgba(168, 130, 107, 0.72) 0%, rgba(139, 104, 83, 0.78) 55%, rgba(118, 86, 68, 0.84) 100%)',
+                        ].join(', '),
+                        backdropFilter: 'blur(26px) saturate(145%)',
+                        WebkitBackdropFilter: 'blur(26px) saturate(145%)',
                         borderColor: post.featured
-                          ? 'rgba(255, 255, 255, 0.28)'
-                          : 'rgba(255, 255, 255, 0.16)',
+                          ? 'rgba(255, 255, 255, 0.42)'
+                          : 'rgba(255, 255, 255, 0.28)',
+                        boxShadow: [
+                          '0 20px 46px -14px rgba(32, 20, 14, 0.38)',
+                          '0 4px 14px -4px rgba(32, 20, 14, 0.20)',
+                          'inset 0 1.5px 0 rgba(255, 255, 255, 0.55)',
+                          'inset 1px 0 0 rgba(255, 255, 255, 0.24)',
+                          'inset 0 -1px 0 rgba(48, 32, 24, 0.18)',
+                        ].join(', '),
                         color: '#ffffff',
                         transitionDelay: `${Math.min(idx * 80, 320)}ms`,
                       }}
                     >
                       <div>
-                        <div
-                          className="relative h-56 sm:h-72 rounded-none overflow-hidden mb-4 sm:mb-6 bg-black border"
-                          style={{ borderColor: 'rgba(255, 255, 255, 0.16)' }}
-                        >
+                        <div className="relative h-56 sm:h-68 rounded-[18px] overflow-hidden ring-1 ring-inset ring-white/30 bg-[#7a5b49]">
                           <JournalCardMedia
                             photos={allPostPhotos}
                             title={post.title}
@@ -827,110 +835,93 @@ export function JournalSection({
                           <div
                             className="absolute inset-0 pointer-events-none"
                             style={{
-                              background: 'linear-gradient(to top, rgba(44, 29, 22, 0.88), transparent 62%)',
+                              background:
+                                'linear-gradient(to bottom, rgba(255, 255, 255, 0.16) 0%, transparent 22%), linear-gradient(to top, rgba(48, 32, 24, 0.34) 0%, transparent 48%)',
                             }}
                           />
                           {postPillar.hasPillarOrIcon && (
                             <div
-                              className="absolute top-3 left-3 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 backdrop-blur-md border"
+                              className="absolute top-3 left-3 z-10 inline-flex items-center gap-1.5 px-3 py-1 rounded-full backdrop-blur-xl border"
                               style={{
-                                backgroundColor: 'rgba(46, 30, 23, 0.88)',
-                                borderColor: 'rgba(255, 255, 255, 0.24)',
+                                backgroundColor: 'rgba(74, 52, 40, 0.48)',
+                                borderColor: 'rgba(255, 255, 255, 0.35)',
+                                boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.38), 0 4px 12px rgba(30, 20, 15, 0.16)',
                               }}
                             >
                               <PostPillarIcon
-                                size={13}
+                                size={12}
                                 style={{ color: '#ffffff' }}
                               />
-                              <span
-                                className="text-[10px] uppercase tracking-[0.18em] font-bold"
-                                style={{ color: '#ffffff' }}
-                              >
+                              <span className="text-[10px] uppercase tracking-[0.14em] font-semibold text-white">
                                 {post.featured ? `Featured · ${postPillar.pillarBadgeLabel}` : postPillar.pillarBadgeLabel}
                               </span>
                             </div>
                           )}
                           {allPostPhotos.length > 1 && (
-                            <div className="absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 bg-black/65 backdrop-blur-md border border-white/20 text-white">
-                              <ImageIcon size={12} className="text-white" />
-                              <span className="text-[10px] uppercase tracking-wider font-bold">
-                                {allPostPhotos.length} Photos
+                            <div
+                              className="absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full backdrop-blur-xl border text-white"
+                              style={{
+                                backgroundColor: 'rgba(74, 52, 40, 0.48)',
+                                borderColor: 'rgba(255, 255, 255, 0.35)',
+                                boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.38), 0 4px 12px rgba(30, 20, 15, 0.16)',
+                              }}
+                            >
+                              <ImageIcon size={11} className="text-white" />
+                              <span className="text-[10px] tracking-wide font-semibold">
+                                {allPostPhotos.length}
                               </span>
                             </div>
                           )}
                         </div>
 
-                        <h3
-                          className="text-lg sm:text-2xl font-extrabold uppercase tracking-tight mb-2 sm:mb-2.5 leading-snug text-balance text-white"
-                        >
-                          {post.title}
-                        </h3>
-
-                        {post.subtitle && (
-                          <p
-                            className="font-serif italic text-xs sm:text-sm mb-3 text-white/95"
-                          >
-                            {post.subtitle}
-                          </p>
-                        )}
-
-                        {postPillar.hasPillarOrIcon && (
-                          <div
-                            className="mb-3.5 p-2.5 border flex items-start gap-2.5"
-                            style={{
-                              backgroundColor: 'rgba(38, 25, 19, 0.56)',
-                              borderColor: 'rgba(255, 255, 255, 0.16)',
-                            }}
-                          >
-                            <div
-                              className="w-8 h-8 flex items-center justify-center shrink-0 border"
-                              style={{
-                                backgroundColor: 'rgba(56, 37, 28, 0.85)',
-                                borderColor: 'rgba(255, 255, 255, 0.24)',
-                              }}
-                            >
-                              <PostPillarIcon
-                                size={16}
-                                style={{ color: '#ffffff' }}
-                              />
-                            </div>
-                            <div className="min-w-0">
-                              <span
-                                className="block text-[10px] uppercase tracking-[0.18em] font-bold text-white"
-                              >
-                                {postPillar.pillarBadgeLabel} &bull; {postPillar.iconLabel} Icon
+                        <div className="px-2 sm:px-2.5 pt-4">
+                          {postPillar.hasPillarOrIcon ? (
+                            <div className="flex items-center gap-2 text-[11px] font-medium text-white/85 mb-2 min-w-0">
+                              <span className="w-5 h-5 rounded-full bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+                                <PostPillarIcon size={11} style={{ color: '#ffffff' }} />
                               </span>
-                              <p
-                                className="text-[11px] leading-snug mt-0.5 line-clamp-2 text-white/90"
-                              >
-                                {postPillar.meaningText}
-                              </p>
+                              <span className="truncate tracking-wide">
+                                {postPillar.pillarBadgeLabel} &middot; {postPillar.meaningText}
+                              </span>
                             </div>
-                          </div>
-                        )}
+                          ) : (
+                            <div className="text-[11px] font-medium tracking-wide text-white/80 mb-2">
+                              {post.category}
+                            </div>
+                          )}
 
-                        <p
-                          className="text-xs sm:text-sm leading-relaxed mb-4 sm:mb-6 text-white/95"
-                        >
-                          {post.excerpt}
-                        </p>
+                          <h3 className="text-lg sm:text-[21px] font-semibold tracking-[-0.02em] mb-1.5 leading-[1.25] text-balance text-white">
+                            {post.title}
+                          </h3>
+
+                          {post.subtitle && (
+                            <p className="text-[12.5px] sm:text-[13px] mb-2 text-white/88 font-normal leading-snug">
+                              {post.subtitle}
+                            </p>
+                          )}
+
+                          <p className="text-[13px] sm:text-[13.5px] leading-[1.58] text-white/90 line-clamp-3 font-normal">
+                            {post.excerpt}
+                          </p>
+                        </div>
                       </div>
 
-                      <div
-                        className="pt-3 border-t flex items-center justify-between gap-3"
-                        style={{ borderColor: 'rgba(255, 255, 255, 0.16)' }}
-                      >
-                        <span
-                          className="text-[11px] sm:text-xs font-medium truncate text-white/80"
-                        >
+                      <div className="mx-2 sm:mx-2.5 mt-5 pt-3.5 pb-1 border-t border-white/18 flex items-center justify-between gap-3">
+                        <span className="text-[11.5px] font-medium truncate text-white/75">
                           {post.author?.trim() || 'ULTRA'}
                         </span>
                         <span
-                          className="inline-flex items-center gap-2 text-[11px] sm:text-xs uppercase tracking-widest font-bold group-hover:translate-x-1 transition-transform whitespace-nowrap shrink-0 text-white"
+                          className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-semibold tracking-wide text-white border border-white/35 backdrop-blur-md transition-all duration-300 group-hover:bg-white/25 group-hover:border-white/55 whitespace-nowrap shrink-0"
+                          style={{
+                            background:
+                              'linear-gradient(180deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.12) 100%)',
+                            boxShadow:
+                              'inset 0 1px 0 rgba(255, 255, 255, 0.48), 0 4px 12px rgba(48, 32, 24, 0.16)',
+                          }}
                         >
-                          <BookOpen size={14} />
+                          <BookOpen size={12} />
                           <span>Read Story</span>
-                          <ArrowUpRight size={14} />
+                          <ArrowUpRight size={13} className="transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                         </span>
                       </div>
                     </article>
@@ -1096,87 +1087,114 @@ export function JournalSection({
                 </div>
               )}
 
-              <div className="p-5 sm:p-10 space-y-5 sm:space-y-6">
-                <div
-                  className="flex flex-wrap items-center gap-2 text-[11px] sm:text-xs uppercase tracking-[0.2em] font-semibold"
-                  style={{ color: themeColors.blush }}
-                >
-                  <span>{selectedPost.category}</span>
-                  {selectedPost.date && (
-                    <>
+              <div className="p-5 sm:p-7 space-y-4 sm:space-y-5">
+                {/* Tight Header: Metadata + Pillar Tag + Title + Subtitle */}
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div
+                      className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium tracking-wide"
+                      style={{ color: `${themeColors.cream}b8` }}
+                    >
+                      <span className="font-semibold" style={{ color: themeColors.blush }}>
+                        {selectedPost.category}
+                      </span>
+                      {selectedPost.date && (
+                        <>
+                          <span aria-hidden="true">&middot;</span>
+                          <span>{selectedPost.date}</span>
+                        </>
+                      )}
                       <span aria-hidden="true">&middot;</span>
-                      <span style={{ color: `${themeColors.cream}aa` }}>{selectedPost.date}</span>
-                    </>
+                      <span>By {selectedPost.author?.trim() || 'ULTRA'}</span>
+                    </div>
+
+                    {(() => {
+                      const readerPillar = resolvePostPillar(selectedPost);
+                      if (!readerPillar.hasPillarOrIcon) return null;
+                      const ReaderPillarIcon = readerPillar.IconComponent;
+                      return (
+                        <span
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10.5px] font-semibold tracking-wide"
+                          style={{
+                            backgroundColor: `${themeColors.wellnessBg}70`,
+                            borderColor: `${themeColors.wellnessIcon}35`,
+                            color: themeColors.wellnessIcon,
+                          }}
+                          title={readerPillar.meaningText}
+                        >
+                          <ReaderPillarIcon size={12} />
+                          <span>
+                            {readerPillar.pillarBadgeLabel} &middot; {readerPillar.meaningText}
+                          </span>
+                        </span>
+                      );
+                    })()}
+                  </div>
+
+                  <h2 className="text-xl sm:text-3xl font-semibold tracking-[-0.02em] leading-[1.2] text-balance">
+                    {selectedPost.title}
+                  </h2>
+
+                  {selectedPost.subtitle && (
+                    <p
+                      className="text-sm sm:text-[15px] leading-snug font-normal"
+                      style={{ color: `${themeColors.cream}cc` }}
+                    >
+                      {selectedPost.subtitle}
+                    </p>
                   )}
-                  <span aria-hidden="true">&middot;</span>
-                  <span style={{ color: `${themeColors.cream}aa` }}>
-                    By {selectedPost.author?.trim() || 'ULTRA'}
-                  </span>
                 </div>
 
-                <h2 className="text-2xl sm:text-4xl font-extrabold uppercase tracking-tight leading-tight text-balance">
-                  {selectedPost.title}
-                </h2>
-
-                {selectedPost.subtitle && (
-                  <p
-                    className="font-serif italic text-base sm:text-xl"
-                    style={{ color: themeColors.blush }}
-                  >
-                    {selectedPost.subtitle}
-                  </p>
-                )}
-
-                {/* Horizontal Scroll-Snap Visual Story Gallery for multi-image essays */}
+                {/* Compact Photo Strip for multi-image stories */}
                 {readerPhotos.length > 1 && (
                   <div
-                    className="p-4 sm:p-5 border space-y-3"
+                    className="rounded-2xl p-2.5 sm:p-3 border space-y-2"
                     style={{
-                      backgroundColor: `${themeColors.cardBg}50`,
-                      borderColor: `${themeColors.blush}30`,
+                      backgroundColor: `${themeColors.cardBg}30`,
+                      borderColor: `${themeColors.cream}16`,
                     }}
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center justify-between px-1">
                       <span
-                        className="text-[10px] sm:text-xs uppercase tracking-[0.2em] font-bold flex items-center gap-1.5"
+                        className="text-[10.5px] uppercase tracking-[0.16em] font-semibold flex items-center gap-1.5"
                         style={{ color: themeColors.blush }}
                       >
-                        <ImageIcon size={13} />
+                        <ImageIcon size={12} />
                         <span>
-                          Scroll Essay Gallery ({safeGalleryIdx + 1} / {readerPhotos.length})
+                          Story Gallery ({safeGalleryIdx + 1}/{readerPhotos.length})
                         </span>
                       </span>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1">
                         <button
                           type="button"
                           onClick={() => scrollGalleryPhoto(-1)}
                           aria-label="Previous essay photo"
-                          className="p-1.5 border hover:opacity-80 cursor-pointer"
+                          className="w-7 h-7 rounded-full border flex items-center justify-center hover:bg-white/10 transition-colors cursor-pointer"
                           style={{
-                            borderColor: `${themeColors.cream}25`,
+                            borderColor: `${themeColors.cream}20`,
                             color: themeColors.cream,
                           }}
                         >
-                          <ChevronLeft size={14} />
+                          <ChevronLeft size={13} />
                         </button>
                         <button
                           type="button"
                           onClick={() => scrollGalleryPhoto(1)}
                           aria-label="Next essay photo"
-                          className="p-1.5 border hover:opacity-80 cursor-pointer"
+                          className="w-7 h-7 rounded-full border flex items-center justify-center hover:bg-white/10 transition-colors cursor-pointer"
                           style={{
-                            borderColor: `${themeColors.cream}25`,
+                            borderColor: `${themeColors.cream}20`,
                             color: themeColors.cream,
                           }}
                         >
-                          <ChevronRight size={14} />
+                          <ChevronRight size={13} />
                         </button>
                       </div>
                     </div>
 
                     <div
                       ref={readerGalleryRailRef}
-                      className="flex overflow-x-auto gap-3 pb-1 scrollbar-none snap-x snap-proximity smooth-scroll-x"
+                      className="flex overflow-x-auto gap-2 pb-0.5 scrollbar-none snap-x snap-proximity smooth-scroll-x"
                       style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
                     >
                       {readerPhotos.map((imgUrl, pIdx) => {
@@ -1186,25 +1204,25 @@ export function JournalSection({
                             key={pIdx}
                             type="button"
                             onClick={() => setActiveReaderGalleryIdx(pIdx)}
-                              className={`relative w-52 sm:w-64 h-64 sm:h-72 shrink-0 snap-center overflow-hidden border bg-black/70 transition-all cursor-pointer ${
-                                isSelected
-                                  ? 'ring-2 ring-white/80 opacity-100'
-                                  : 'opacity-80 hover:opacity-100'
-                              }`}
-                              style={{
-                                borderColor: isSelected
-                                  ? themeColors.blush
-                                  : `${themeColors.cream}20`,
-                              }}
-                            >
-                              <SkeletonImage
-                                src={imgUrl}
-                                alt={`${selectedPost.title} plate ${pIdx + 1}`}
-                                className="w-full h-full object-contain"
-                              />
-                              <span className="absolute bottom-2 left-2 z-10 px-2 py-0.5 bg-black/75 text-[10px] font-bold uppercase tracking-wider text-[#f5e6da]">
-                                Photo {String(pIdx + 1).padStart(2, '0')}
-                              </span>
+                            className={`relative w-24 sm:w-28 h-20 sm:h-24 shrink-0 snap-center rounded-xl overflow-hidden border bg-black/40 transition-all cursor-pointer ${
+                              isSelected
+                                ? 'ring-2 ring-white/80 opacity-100'
+                                : 'opacity-70 hover:opacity-100'
+                            }`}
+                            style={{
+                              borderColor: isSelected
+                                ? themeColors.blush
+                                : `${themeColors.cream}18`,
+                            }}
+                          >
+                            <SkeletonImage
+                              src={imgUrl}
+                              alt={`${selectedPost.title} plate ${pIdx + 1}`}
+                              className="w-full h-full object-cover"
+                            />
+                            <span className="absolute bottom-1 left-1.5 px-1.5 py-0.5 rounded-md bg-black/65 backdrop-blur-sm text-[9px] font-semibold text-white">
+                              {String(pIdx + 1).padStart(2, '0')}
+                            </span>
                           </button>
                         );
                       })}
@@ -1212,77 +1230,30 @@ export function JournalSection({
                   </div>
                 )}
 
-                {(() => {
-                  const readerPillar = resolvePostPillar(selectedPost);
-                  if (!readerPillar.hasPillarOrIcon) return null;
-                  const ReaderPillarIcon = readerPillar.IconComponent;
-                  return (
-                    <div
-                      className="p-4 sm:p-5 border flex items-start gap-3.5 sm:gap-4"
-                      style={{
-                        backgroundColor: `${themeColors.wellnessBg}33`,
-                        borderColor: `${themeColors.wellnessIcon}40`,
-                      }}
-                    >
-                      <div
-                        className="w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center shrink-0 border"
-                        style={{
-                          backgroundColor: themeColors.wellnessBg,
-                          borderColor: `${themeColors.wellnessIcon}50`,
-                        }}
-                      >
-                        <ReaderPillarIcon size={22} style={{ color: themeColors.wellnessIcon }} />
-                      </div>
-                      <div className="min-w-0 space-y-1">
-                        <span
-                          className="block text-[10px] sm:text-xs uppercase tracking-[0.2em] font-bold"
-                          style={{ color: themeColors.wellnessIcon }}
-                        >
-                          Illustrates {readerPillar.pillarBadgeLabel} &bull;{' '}
-                          {readerPillar.iconLabel} Icon
-                        </span>
-                        <p
-                          className="text-xs sm:text-sm font-semibold leading-snug"
-                          style={{ color: themeColors.cream }}
-                        >
-                          {readerPillar.meaningText}
-                        </p>
-                        {readerPillar.pillar && (
-                          <p
-                            className="text-xs leading-relaxed"
-                            style={{ color: `${themeColors.cream}bf` }}
-                          >
-                            {readerPillar.pillar.description}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })()}
-
+                {/* Compact Studio Key Takeaways */}
                 {selectedPost.takeaways && selectedPost.takeaways.length > 0 && (
                   <div
-                    className="p-4 sm:p-6 border space-y-3"
+                    className="rounded-2xl px-4 py-3.5 border space-y-2"
                     style={{
-                      backgroundColor: `${themeColors.cardBg}70`,
-                      borderColor: `${themeColors.blush}30`,
+                      backgroundColor: `${themeColors.cardBg}38`,
+                      borderColor: `${themeColors.cream}16`,
                     }}
                   >
                     <span
-                      className="block text-[10px] sm:text-xs uppercase tracking-[0.22em] font-bold"
+                      className="block text-[10.5px] uppercase tracking-[0.18em] font-semibold"
                       style={{ color: themeColors.blush }}
                     >
-                      Studio Key Takeaways
+                      Key Takeaways
                     </span>
-                    <ul className="space-y-2">
+                    <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">
                       {selectedPost.takeaways.map((point, idx) => (
                         <li
                           key={idx}
-                          className="flex items-start gap-2.5 text-xs sm:text-sm leading-relaxed"
+                          className="flex items-start gap-2 text-xs leading-snug"
                           style={{ color: `${themeColors.cream}eb` }}
                         >
                           <CheckCircle2
-                            size={15}
+                            size={13}
                             className="shrink-0 mt-0.5"
                             style={{ color: themeColors.blush }}
                           />
@@ -1293,9 +1264,10 @@ export function JournalSection({
                   </div>
                 )}
 
+                {/* Clean Article Body */}
                 <div
-                  className="border-t pt-6"
-                  style={{ borderColor: `${themeColors.cream}15` }}
+                  className="border-t pt-4"
+                  style={{ borderColor: `${themeColors.cream}14` }}
                 >
                   <ArticleBodyRenderer
                     content={selectedPost.content || selectedPost.excerpt}
@@ -1303,74 +1275,73 @@ export function JournalSection({
                   />
                 </div>
 
-                {/* Next / Previous Journal Navigation */}
-                {(prevPost || nextPost) && (
-                  <div
-                    className="pt-5 border-t grid grid-cols-1 sm:grid-cols-2 gap-3"
-                    style={{ borderColor: `${themeColors.cream}15` }}
-                  >
-                    {prevPost ? (
-                      <button
-                        type="button"
-                        onClick={() => onSelectPost(prevPost)}
-                        className="p-3.5 border text-left hover:opacity-85 transition-opacity cursor-pointer"
-                        style={{
-                          backgroundColor: `${themeColors.cardBg}45`,
-                          borderColor: `${themeColors.cream}15`,
-                        }}
-                      >
-                        <span
-                          className="flex items-center gap-1.5 text-[10px] uppercase tracking-widest font-semibold mb-1"
-                          style={{ color: themeColors.blush }}
-                        >
-                          <ArrowLeft size={12} />
-                          Previous Article
-                        </span>
-                        <span className="text-xs font-bold uppercase line-clamp-1 block">
-                          {prevPost.title}
-                        </span>
-                      </button>
-                    ) : (
-                      <div className="hidden sm:block" />
-                    )}
-
-                    {nextPost && (
-                      <button
-                        type="button"
-                        onClick={() => onSelectPost(nextPost)}
-                        className="p-3.5 border text-left sm:text-right hover:opacity-85 transition-opacity cursor-pointer"
-                        style={{
-                          backgroundColor: `${themeColors.cardBg}45`,
-                          borderColor: `${themeColors.cream}15`,
-                        }}
-                      >
-                        <span
-                          className="flex items-center sm:justify-end gap-1.5 text-[10px] uppercase tracking-widest font-semibold mb-1"
-                          style={{ color: themeColors.blush }}
-                        >
-                          Next Article
-                          <ArrowRight size={12} />
-                        </span>
-                        <span className="text-xs font-bold uppercase line-clamp-1 block">
-                          {nextPost.title}
-                        </span>
-                      </button>
-                    )}
-                  </div>
-                )}
-
+                {/* Compact Article Footer & Next/Prev Navigation */}
                 <div
-                  className="pt-4 border-t flex items-center justify-end"
-                  style={{ borderColor: `${themeColors.cream}15` }}
+                  className="pt-4 border-t space-y-3"
+                  style={{ borderColor: `${themeColors.cream}14` }}
                 >
-                  <button
-                    type="button"
-                    onClick={() => onSelectPost(null)}
-                    className="w-full sm:w-auto px-6 py-3 rounded-full border text-xs font-bold uppercase tracking-widest cursor-pointer whitespace-nowrap shrink-0"
-                    style={{ borderColor: `${themeColors.cream}30`, color: themeColors.cream }}
-                  >
-                    Close Article
-                  </button>
+                  {(prevPost || nextPost) && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {prevPost ? (
+                        <button
+                          type="button"
+                          onClick={() => onSelectPost(prevPost)}
+                          className="rounded-xl px-3.5 py-2.5 border text-left hover:bg-white/[0.06] transition-colors cursor-pointer"
+                          style={{
+                            backgroundColor: `${themeColors.cardBg}28`,
+                            borderColor: `${themeColors.cream}14`,
+                          }}
+                        >
+                          <span
+                            className="flex items-center gap-1 text-[10px] uppercase tracking-wider font-semibold mb-0.5"
+                            style={{ color: themeColors.blush }}
+                          >
+                            <ArrowLeft size={11} />
+                            Previous
+                          </span>
+                          <span className="text-xs font-semibold line-clamp-1 block">
+                            {prevPost.title}
+                          </span>
+                        </button>
+                      ) : (
+                        <div className="hidden sm:block" />
+                      )}
+
+                      {nextPost && (
+                        <button
+                          type="button"
+                          onClick={() => onSelectPost(nextPost)}
+                          className="rounded-xl px-3.5 py-2.5 border text-left sm:text-right hover:bg-white/[0.06] transition-colors cursor-pointer"
+                          style={{
+                            backgroundColor: `${themeColors.cardBg}28`,
+                            borderColor: `${themeColors.cream}14`,
+                          }}
+                        >
+                          <span
+                            className="flex items-center sm:justify-end gap-1 text-[10px] uppercase tracking-wider font-semibold mb-0.5"
+                            style={{ color: themeColors.blush }}
+                          >
+                            Next
+                            <ArrowRight size={11} />
+                          </span>
+                          <span className="text-xs font-semibold line-clamp-1 block">
+                            {nextPost.title}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => onSelectPost(null)}
+                      className="w-full sm:w-auto px-5 py-2 rounded-full border text-[11px] font-semibold uppercase tracking-wider hover:bg-white/10 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      style={{ borderColor: `${themeColors.cream}28`, color: themeColors.cream }}
+                    >
+                      Close Article
+                    </button>
+                  </div>
                 </div>
               </div>
             </article>

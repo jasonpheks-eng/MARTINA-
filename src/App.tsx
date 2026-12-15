@@ -1274,14 +1274,13 @@ export default function App() {
         {/* Picture Gallery Section */}
         <section
           id="gallery"
-          className="px-4 sm:px-6 lg:px-16 py-14 sm:py-28 border-t"
+          className="px-4 sm:px-6 lg:px-16 py-14 sm:py-28"
           style={{
             backgroundColor: themeColors.wine,
             backgroundImage: isLightHexColor(themeColors.wine)
               ? 'radial-gradient(ellipse 82% 62% at 28% 28%, rgba(255, 250, 245, 0.14) 0%, transparent 62%), linear-gradient(rgba(46, 32, 24, 0.14), rgba(46, 32, 24, 0.16))'
               : 'radial-gradient(ellipse 82% 62% at 28% 28%, rgba(238, 216, 201, 0.06) 0%, transparent 62%), linear-gradient(to bottom, rgba(28, 18, 13, 0.22) 0%, rgba(28, 18, 13, 0.18) 50%, rgba(28, 18, 13, 0.24) 100%)',
             color: themeColors.cream,
-            borderColor: `${themeColors.cream}0d`,
           }}
         >
           {isCloudHydrating ? (
@@ -1306,27 +1305,44 @@ export default function App() {
                   if (item.textPosition === 'bottom-center') posClass = 'items-end justify-center text-center';
 
                   const itemSize = galleryFilter === 'compact' || galleryFilter === 'large' ? 'col-span-1 row-span-1' : item.size;
-                  const tileStyled = getImageStyleProps(item.imageStyle, themeColors);
+                  const needsEdgeCrop =
+                    item.image?.includes('7_99768df9') || item.image?.includes('6_33d7af51');
+                  const needsTopBottomCrop = item.image?.includes('2_64ef2d00');
+                  const effectiveStyle =
+                    needsEdgeCrop && (!item.imageStyle?.scale || item.imageStyle.scale < 136)
+                      ? { ...item.imageStyle, scale: 136 }
+                      : needsTopBottomCrop && (!item.imageStyle?.scale || item.imageStyle.scale < 122)
+                      ? { ...item.imageStyle, scale: 122 }
+                      : item.imageStyle;
+                  const tileStyled = getImageStyleProps(effectiveStyle, themeColors);
 
                   return (
-                    <div key={item.id} className={`relative rounded-none overflow-hidden border group shadow-2xl flex flex-col p-3 sm:p-6 md:p-8 ${itemSize}`} style={{ backgroundColor: tileStyled.containerBg || '#000', borderColor: `${themeColors.cream}15` }}>
+                    <div
+                      key={item.id}
+                      className={`relative rounded-[24px] overflow-hidden border-0 group flex flex-col p-4 sm:p-6 md:p-8 ${itemSize}`}
+                      style={{
+                        backgroundColor: tileStyled.containerBg || themeColors.wine,
+                        boxShadow:
+                          '0 20px 44px -14px rgba(24, 15, 11, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.26)',
+                      }}
+                    >
                       {item.image?.trim() && (
                         <SkeletonImage
                           src={item.image}
                           alt={item.title}
-                          wrapperClassName="absolute inset-0 w-full h-full overflow-hidden"
-                          className={`w-full h-full filter brightness-90 group-hover:scale-105 transition-transform duration-700 ease-out ${
+                          wrapperClassName="absolute inset-0 w-full h-full overflow-hidden rounded-[24px]"
+                          className={`w-full h-full filter brightness-95 group-hover:scale-105 transition-transform duration-700 ease-out ${
                             item.image.includes('image_706072f8') ? 'object-[center_74%]' : ''
                           } ${tileStyled.fitClass} ${tileStyled.roundedClass}`}
                           style={tileStyled.imgStyle as React.CSSProperties}
                         />
                       )}
                       <div
-                        className="absolute inset-0 pointer-events-none"
+                        className="absolute inset-0 pointer-events-none rounded-[24px]"
                         style={{
                           background: isLightHexColor(themeColors.wine)
-                            ? 'linear-gradient(to top, rgba(36, 25, 19, 0.78) 0%, transparent 68%)'
-                            : `linear-gradient(to top, ${themeColors.wine}ee 0%, transparent 70%)`,
+                            ? 'linear-gradient(to bottom, rgba(255, 255, 255, 0.14) 0%, transparent 20%), linear-gradient(to top, rgba(36, 25, 19, 0.68) 0%, transparent 62%)'
+                            : 'linear-gradient(to bottom, rgba(255, 255, 255, 0.12) 0%, transparent 20%), linear-gradient(to top, rgba(30, 20, 15, 0.65) 0%, transparent 58%)',
                         }}
                       />
 

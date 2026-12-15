@@ -179,7 +179,7 @@ function ArticleCoverImage({
           className="text-[10px] uppercase tracking-[0.25em] font-semibold mb-2"
           style={{ color: themeColors.blush }}
         >
-          Hot Core Journal
+          ULTRA Journal
         </span>
         <span
           className="font-serif italic text-base sm:text-xl max-w-xs leading-snug opacity-80"

@@ -20,15 +20,17 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 import firebaseJsonConfig from '../firebase-applet-config.json';
-import type {
-  HeroConfig,
-  SectionCopyConfig,
-  ThemeColors,
-  GalleryFilterMode,
-  TextAnimStyle,
-  BlogPost,
-  GalleryItem,
-  UltraProduct,
+import {
+  DEFAULT_STUDIO_FORMAT,
+  normalizeStudioMediaPath,
+  type HeroConfig,
+  type SectionCopyConfig,
+  type ThemeColors,
+  type GalleryFilterMode,
+  type TextAnimStyle,
+  type BlogPost,
+  type GalleryItem,
+  type UltraProduct,
 } from './studioFormat';
 
 const rawEnvDatabaseId = import.meta.env.VITE_FIREBASE_DATABASE_ID?.trim();
@@ -593,16 +595,27 @@ export async function processImageFileForUpload(file: File, maxBytes = 320000): 
   return compressDataUrlForFirestore(rawDataUrl, maxBytes);
 }
 
-function resolveSlotOrKeep(val: string | undefined, mediaMap: Record<string, string>, fallbackSlotId?: string): string {
+function resolveSlotOrKeep(
+  val: string | undefined,
+  mediaMap: Record<string, string>,
+  fallbackSlotId?: string,
+  defaultFallback?: string
+): string {
   if (!val) return '';
   if (val.startsWith(STUDIO_MEDIA_REF_PREFIX)) {
     const slotId = val.slice(STUDIO_MEDIA_REF_PREFIX.length);
-    return slotId in mediaMap ? mediaMap[slotId] : val;
+    if (slotId in mediaMap && mediaMap[slotId]) {
+      return mediaMap[slotId];
+    }
+    return defaultFallback ? normalizeStudioMediaPath(defaultFallback) : '';
   }
   if (fallbackSlotId && val === `${STUDIO_MEDIA_REF_PREFIX}${fallbackSlotId}`) {
-    return fallbackSlotId in mediaMap ? mediaMap[fallbackSlotId] : val;
+    if (fallbackSlotId in mediaMap && mediaMap[fallbackSlotId]) {
+      return mediaMap[fallbackSlotId];
+    }
+    return defaultFallback ? normalizeStudioMediaPath(defaultFallback) : '';
   }
-  return val;
+  return normalizeStudioMediaPath(val);
 }
 
 export function resolveHeroMediaFromMap(
@@ -611,9 +624,24 @@ export function resolveHeroMediaFromMap(
 ): HeroConfig {
   return {
     ...heroConfig,
-    logoImage: resolveSlotOrKeep(heroConfig.logoImage, mediaMap, 'hero_logo'),
-    bgImage: resolveSlotOrKeep(heroConfig.bgImage, mediaMap, 'hero_bg'),
-    portraitImage: resolveSlotOrKeep(heroConfig.portraitImage, mediaMap, 'hero_portrait'),
+    logoImage: resolveSlotOrKeep(
+      heroConfig.logoImage,
+      mediaMap,
+      'hero_logo',
+      DEFAULT_STUDIO_FORMAT.heroConfig.logoImage
+    ),
+    bgImage: resolveSlotOrKeep(
+      heroConfig.bgImage,
+      mediaMap,
+      'hero_bg',
+      DEFAULT_STUDIO_FORMAT.heroConfig.bgImage
+    ),
+    portraitImage: resolveSlotOrKeep(
+      heroConfig.portraitImage,
+      mediaMap,
+      'hero_portrait',
+      DEFAULT_STUDIO_FORMAT.heroConfig.portraitImage
+    ),
   };
 }
 
@@ -621,70 +649,148 @@ export function resolveProductsMediaFromMap(
   products: UltraProduct[],
   mediaMap: Record<string, string>
 ): UltraProduct[] {
-  return products.map((prod) => ({
-    ...prod,
-    image: prod.image ? resolveSlotOrKeep(prod.image, mediaMap) : '',
-    ...(Array.isArray(prod.additionalImages)
-      ? {
-          additionalImages: prod.additionalImages
-            .map((u) => resolveSlotOrKeep(u, mediaMap))
-            .filter(Boolean),
-        }
-      : {}),
-  }));
+  return products.map((prod) => {
+    const defaultProd = DEFAULT_STUDIO_FORMAT.ultraProducts.find((p) => p.id === prod.id);
+    return {
+      ...prod,
+      image: prod.image ? resolveSlotOrKeep(prod.image, mediaMap, `product_${prod.id}_main`, defaultProd?.image) : '',
+      ...(Array.isArray(prod.additionalImages)
+        ? {
+            additionalImages: prod.additionalImages
+              .map((u, idx) =>
+                resolveSlotOrKeep(u, mediaMap, `product_${prod.id}_extra_${idx}`, defaultProd?.additionalImages?.[idx])
+              )
+              .filter(Boolean),
+          }
+        : {}),
+    };
+  });
 }
 
 export function resolveBlogMediaFromMap(
   posts: BlogPost[],
   mediaMap: Record<string, string>
 ): BlogPost[] {
-  return posts.map((post) => ({
-    ...post,
-    image: post.image ? resolveSlotOrKeep(post.image, mediaMap) : '',
-    ...(Array.isArray(post.additionalImages)
-      ? {
-          additionalImages: post.additionalImages
-            .map((u) => resolveSlotOrKeep(u, mediaMap))
-            .filter(Boolean),
-        }
-      : {}),
-  }));
+  return posts.map((post) => {
+    const defaultPost = DEFAULT_STUDIO_FORMAT.blogPosts.find((p) => p.id === post.id);
+    return {
+      ...post,
+      image: post.image ? resolveSlotOrKeep(post.image, mediaMap, `blog_${post.id}_main`, defaultPost?.image) : '',
+      ...(Array.isArray(post.additionalImages)
+        ? {
+            additionalImages: post.additionalImages
+              .map((u, idx) =>
+                resolveSlotOrKeep(u, mediaMap, `blog_${post.id}_extra_${idx}`, defaultPost?.additionalImages?.[idx])
+              )
+              .filter(Boolean),
+          }
+        : {}),
+    };
+  });
 }
 
 export function resolveGalleryMediaFromMap(
   items: GalleryItem[],
   mediaMap: Record<string, string>
 ): GalleryItem[] {
-  return items.map((item) => ({
-    ...item,
-    image: item.image ? resolveSlotOrKeep(item.image, mediaMap) : '',
-  }));
+  return items.map((item) => {
+    const defaultItem = DEFAULT_STUDIO_FORMAT.galleryItems.find((g) => g.id === item.id);
+    return {
+      ...item,
+      image: item.image ? resolveSlotOrKeep(item.image, mediaMap, `gallery_${item.id}_main`, defaultItem?.image) : '',
+    };
+  });
 }
 
-async function saveHeroMediaSlot(
-  slotId: string,
+function sanitizeSlotId(rawSlotId: string): string {
+  const cleaned = rawSlotId.replace(/[^a-zA-Z0-9_-]/g, '_');
+  return (cleaned || 'media_slot').slice(0, 64);
+}
+
+async function convertAssetUrlToFirestoreDataUrl(
+  url: string,
+  maxBytes = 240000
+): Promise<string | null> {
+  const cleanUrl = normalizeStudioMediaPath(url);
+  if (!cleanUrl || cleanUrl.startsWith(STUDIO_MEDIA_REF_PREFIX)) return null;
+  if (cleanUrl.startsWith('data:image/')) {
+    return compressDataUrlForFirestore(cleanUrl, maxBytes);
+  }
+
+  try {
+    const response = await fetch(cleanUrl);
+    if (response.ok) {
+      const blob = await response.blob();
+      if (blob.size > 0 && (!blob.type || blob.type.startsWith('image/'))) {
+        const rawDataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            if (typeof reader.result === 'string' && reader.result.startsWith('data:')) {
+              resolve(reader.result);
+            } else {
+              reject(new Error('Invalid data URL'));
+            }
+          };
+          reader.onerror = () => reject(new Error('FileReader failed'));
+          reader.readAsDataURL(blob);
+        });
+        return await compressDataUrlForFirestore(rawDataUrl, maxBytes);
+      }
+    }
+  } catch {
+    // Fall through to canvas image decode fallback
+  }
+
+  try {
+    return await new Promise<string | null>((resolve) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = async () => {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.naturalWidth || img.width || 800;
+          canvas.height = img.naturalHeight || img.height || 800;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(null);
+            return;
+          }
+          ctx.drawImage(img, 0, 0);
+          const raw = canvas.toDataURL('image/png');
+          const compressed = await compressDataUrlForFirestore(raw, maxBytes);
+          resolve(compressed);
+        } catch {
+          resolve(null);
+        }
+      };
+      img.onerror = () => resolve(null);
+      img.src = cleanUrl;
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function saveStudioMediaSlot(
+  rawSlotId: string,
   rawValue: string | undefined,
   writtenMediaSlots?: Record<string, string>,
-  existingMediaMap?: Record<string, string>
+  existingMediaMap?: Record<string, string>,
+  options?: { maxBytes?: number; defaultFallback?: string; syncAssetUrls?: boolean }
 ): Promise<string> {
-  const val = rawValue?.trim() || '';
+  const slotId = sanitizeSlotId(rawSlotId);
+  const val = normalizeStudioMediaPath(rawValue);
   const slotPath = `studioMedia/${slotId}`;
+  const maxBytes = options?.maxBytes ?? 240000;
+  const existingDataUrl = existingMediaMap?.[slotId];
 
-  if (val.startsWith('data:image/')) {
-    const existingDataUrl = existingMediaMap?.[slotId];
-    if (existingDataUrl && existingDataUrl === val) {
-      return `${STUDIO_MEDIA_REF_PREFIX}${slotId}`;
-    }
-
-    const compressed = await compressDataUrlForFirestore(val, 380000);
+  const writeCompressedToSlot = async (compressed: string): Promise<string> => {
     if (compressed.length > 880000) {
       throw new Error(`Uploaded image for ${slotId} is still too large after compression. Please choose a smaller file.`);
     }
-
     if (existingDataUrl && existingDataUrl === compressed) {
       return `${STUDIO_MEDIA_REF_PREFIX}${slotId}`;
     }
-
     try {
       await withFirestoreWriteRetry(() =>
         setDoc(doc(db, 'studioMedia', slotId), {
@@ -700,10 +806,40 @@ async function saveHeroMediaSlot(
       writtenMediaSlots[slotId] = compressed;
     }
     return `${STUDIO_MEDIA_REF_PREFIX}${slotId}`;
+  };
+
+  if (val.startsWith('data:image/')) {
+    if (existingDataUrl && existingDataUrl === val) {
+      return `${STUDIO_MEDIA_REF_PREFIX}${slotId}`;
+    }
+    const compressed = await compressDataUrlForFirestore(val, maxBytes);
+    return writeCompressedToSlot(compressed);
   }
 
-  // Only clean up media slot if it actually exists in studioMedia and was replaced/cleared
-  if (!val.startsWith(STUDIO_MEDIA_REF_PREFIX) && existingMediaMap && slotId in existingMediaMap) {
+  if (val.startsWith(STUDIO_MEDIA_REF_PREFIX)) {
+    const refId = sanitizeSlotId(val.slice(STUDIO_MEDIA_REF_PREFIX.length));
+    if (existingMediaMap && refId in existingMediaMap && existingMediaMap[refId]) {
+      return `${STUDIO_MEDIA_REF_PREFIX}${refId}`;
+    }
+    if (options?.syncAssetUrls !== false && options?.defaultFallback) {
+      const converted = await convertAssetUrlToFirestoreDataUrl(options.defaultFallback, maxBytes);
+      if (converted) {
+        return writeCompressedToSlot(converted);
+      }
+    }
+    return val;
+  }
+
+  if (val && options?.syncAssetUrls !== false) {
+    const converted = await convertAssetUrlToFirestoreDataUrl(val, maxBytes);
+    if (converted) {
+      return writeCompressedToSlot(converted);
+    }
+    return clampString(val, 880000);
+  }
+
+  // Only clean up media slot if it actually exists in studioMedia and was explicitly cleared
+  if (!val && existingMediaMap && slotId in existingMediaMap) {
     try {
       await withFirestoreWriteRetry(() => deleteDoc(doc(db, 'studioMedia', slotId)));
     } catch {
@@ -734,24 +870,27 @@ export async function saveStudioConfigToFirebase(
   const path = 'config/settings';
   const writtenMediaSlots: Record<string, string> = {};
 
-  // Offload base64 Hero assets sequentially into /studioMedia/{slotId} only when changed
-  const storedLogo = await saveHeroMediaSlot(
+  // Offload Hero assets (uploaded or static asset paths) sequentially into /studioMedia/{slotId}
+  const storedLogo = await saveStudioMediaSlot(
     'hero_logo',
     configData.heroConfig.logoImage,
     writtenMediaSlots,
-    existingMediaMap
+    existingMediaMap,
+    { maxBytes: 220000, defaultFallback: DEFAULT_STUDIO_FORMAT.heroConfig.logoImage }
   );
-  const storedBg = await saveHeroMediaSlot(
+  const storedBg = await saveStudioMediaSlot(
     'hero_bg',
     configData.heroConfig.bgImage,
     writtenMediaSlots,
-    existingMediaMap
+    existingMediaMap,
+    { maxBytes: 300000, defaultFallback: DEFAULT_STUDIO_FORMAT.heroConfig.bgImage }
   );
-  const storedPortrait = await saveHeroMediaSlot(
+  const storedPortrait = await saveStudioMediaSlot(
     'hero_portrait',
     configData.heroConfig.portraitImage,
     writtenMediaSlots,
-    existingMediaMap
+    existingMediaMap,
+    { maxBytes: 260000, defaultFallback: DEFAULT_STUDIO_FORMAT.heroConfig.portraitImage }
   );
 
   const sanitizedHeroConfig = stripUndefinedDeep({
@@ -846,9 +985,14 @@ export async function saveBlogPostsToFirebase(
   const prepared: BlogPost[] = [];
 
   for (const post of posts) {
-    const compressedImg = post.image?.startsWith('data:image/')
-      ? await saveHeroMediaSlot(`blog_${post.id}_main`, post.image, writtenMediaSlots, existingMediaMap)
-      : clampString(post.image, 880000);
+    const defaultPost = DEFAULT_STUDIO_FORMAT.blogPosts.find((p) => p.id === post.id);
+    const compressedImg = await saveStudioMediaSlot(
+      `blog_${post.id}_main`,
+      post.image,
+      writtenMediaSlots,
+      existingMediaMap,
+      { maxBytes: 220000, defaultFallback: defaultPost?.image }
+    );
 
     const rawExtras = Array.isArray(post.additionalImages)
       ? post.additionalImages.slice(0, 10)
@@ -856,17 +1000,15 @@ export async function saveBlogPostsToFirebase(
     const storedExtras: string[] = [];
     for (let idx = 0; idx < rawExtras.length; idx += 1) {
       const imgUrl = rawExtras[idx];
-      if (imgUrl?.startsWith('data:image/')) {
-        storedExtras.push(
-          await saveHeroMediaSlot(
-            `blog_${post.id}_extra_${idx}`,
-            imgUrl,
-            writtenMediaSlots,
-            existingMediaMap
-          )
-        );
-      } else {
-        storedExtras.push(clampString(imgUrl, 880000));
+      const storedExtra = await saveStudioMediaSlot(
+        `blog_${post.id}_extra_${idx}`,
+        imgUrl,
+        writtenMediaSlots,
+        existingMediaMap,
+        { maxBytes: 220000, defaultFallback: defaultPost?.additionalImages?.[idx] }
+      );
+      if (storedExtra) {
+        storedExtras.push(storedExtra);
       }
     }
 
@@ -878,7 +1020,7 @@ export async function saveBlogPostsToFirebase(
       ...(post.content !== undefined ? { content: clampString(post.content, 50000) } : {}),
       date: clampString(post.date, 64, ''),
       category: clampRequiredString(post.category, 100, 'Studio Notes'),
-      image: compressedImg,
+      image: clampString(compressedImg, 880000),
       ...(storedExtras.length > 0 ? { additionalImages: storedExtras } : {}),
       ...(post.imageStyle !== undefined ? { imageStyle: post.imageStyle } : {}),
       ...(post.author !== undefined ? { author: clampString(post.author, 120) } : {}),
@@ -910,14 +1052,19 @@ export async function saveGalleryItemsToFirebase(
   const prepared: GalleryItem[] = [];
 
   for (const item of items) {
-    const storedImg = item.image?.startsWith('data:image/')
-      ? await saveHeroMediaSlot(`gallery_${item.id}_main`, item.image, writtenMediaSlots, existingMediaMap)
-      : clampString(item.image, 880000);
+    const defaultItem = DEFAULT_STUDIO_FORMAT.galleryItems.find((g) => g.id === item.id);
+    const storedImg = await saveStudioMediaSlot(
+      `gallery_${item.id}_main`,
+      item.image,
+      writtenMediaSlots,
+      existingMediaMap,
+      { maxBytes: 220000, defaultFallback: defaultItem?.image }
+    );
     prepared.push({
       id: item.id,
       title: clampRequiredString(item.title, 160, 'STUDIO TILE'),
       subtitle: clampString(item.subtitle, 160, ''),
-      image: storedImg,
+      image: clampString(storedImg, 880000),
       ...(item.imageStyle !== undefined ? { imageStyle: item.imageStyle } : {}),
       size: clampString(item.size, 100, 'col-span-1 row-span-1'),
       textPosition: clampString(item.textPosition, 40, 'bottom-left'),
@@ -936,9 +1083,14 @@ export async function saveUltraProductsToFirebase(
   const prepared: UltraProduct[] = [];
 
   for (const prod of products) {
-    const storedMain = prod.image?.startsWith('data:image/')
-      ? await saveHeroMediaSlot(`product_${prod.id}_main`, prod.image, writtenMediaSlots, existingMediaMap)
-      : clampString(prod.image, 880000);
+    const defaultProd = DEFAULT_STUDIO_FORMAT.ultraProducts.find((p) => p.id === prod.id);
+    const storedMain = await saveStudioMediaSlot(
+      `product_${prod.id}_main`,
+      prod.image,
+      writtenMediaSlots,
+      existingMediaMap,
+      { maxBytes: 240000, defaultFallback: defaultProd?.image }
+    );
 
     const rawExtras = Array.isArray(prod.additionalImages)
       ? prod.additionalImages.slice(0, 10)
@@ -946,17 +1098,15 @@ export async function saveUltraProductsToFirebase(
     const storedExtras: string[] = [];
     for (let idx = 0; idx < rawExtras.length; idx += 1) {
       const imgUrl = rawExtras[idx];
-      if (imgUrl?.startsWith('data:image/')) {
-        storedExtras.push(
-          await saveHeroMediaSlot(
-            `product_${prod.id}_extra_${idx}`,
-            imgUrl,
-            writtenMediaSlots,
-            existingMediaMap
-          )
-        );
-      } else {
-        storedExtras.push(clampString(imgUrl, 880000));
+      const storedExtra = await saveStudioMediaSlot(
+        `product_${prod.id}_extra_${idx}`,
+        imgUrl,
+        writtenMediaSlots,
+        existingMediaMap,
+        { maxBytes: 220000, defaultFallback: defaultProd?.additionalImages?.[idx] }
+      );
+      if (storedExtra) {
+        storedExtras.push(storedExtra);
       }
     }
 
@@ -964,7 +1114,7 @@ export async function saveUltraProductsToFirebase(
       id: prod.id,
       title: clampRequiredString(prod.title, 160, 'Studio Product'),
       price: Number.isFinite(prod.price) ? Math.max(0, Math.min(100000, prod.price)) : 0,
-      image: storedMain,
+      image: clampString(storedMain, 880000),
       ...(storedExtras.length > 0 ? { additionalImages: storedExtras } : {}),
       ...(prod.imageStyle !== undefined ? { imageStyle: prod.imageStyle } : {}),
       category: clampString(prod.category, 80, 'Studio Gear'),

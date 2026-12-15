@@ -2,7 +2,7 @@
   "entities": {
     "StudioConfig": {
       "title": "Studio Configuration",
-      "description": "Global customization settings, typography, copy, styles, and palette for Hot Core Pilates",
+      "description": "Global customization settings, typography, copy, styles, and palette for ULTRA",
       "type": "object",
       "properties": {
         "heroConfig": {
@@ -67,7 +67,7 @@
     },
     "BlogPost": {
       "title": "Blog Post",
-      "description": "Journal article published on Hot Core Pilates site",
+      "description": "Journal article published on ULTRA site",
       "type": "object",
       "properties": {
         "id": { "type": "number", "description": "Unique post identifier" },

@@ -2,7 +2,6 @@ import type { CSSProperties } from 'react';
 import workoutBlogImg from './assets/images/workout_reformer_blog_1795354781369.jpg';
 import peaceBlogImg from './assets/images/peace_breath_blog_1795354780936.jpg';
 import loveBlogImg from './assets/images/love_connection_blog_1795354781077.jpg';
-import ultraArchScrapersImg from './assets/images/ultra_arch_scrapers_1797255460414.jpg';
 
 export type GalleryFilterMode = 'all' | 'compact' | 'large' | 'minimal';
 export type TextAnimStyle = 'marquee' | 'pulse' | 'float' | 'fadeUp' | 'none';
@@ -227,7 +226,43 @@ export const HERO_IMAGE_URL = '/assets/aistudio/IMG_2315_2_7e376714.jpg';
 
 export const PORTRAIT_IMAGE_URL = '';
 
-export const REFERENCE_IMAGE_PATH = '/public/assets/aistudio/LANDING_PAGE_IDEA_a310be9f.jpg';
+export const REFERENCE_IMAGE_PATH = '/assets/aistudio/LANDING_PAGE_IDEA_a310be9f.jpg';
+
+export const ARCH_SCRAPER_SCREENSHOT_URL = '/assets/aistudio/Screenshot_2026-12-15_at_18.35.00_ae6c35ca.png';
+
+export function normalizeStudioMediaPath(url: string | undefined): string {
+  if (!url) return '';
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('data:image/') || trimmed.startsWith('__studioMedia__:')) {
+    return trimmed;
+  }
+
+  // Fix dev-only /public/assets/... paths so Vite production builds resolve /assets/... cleanly
+  const withoutPublicPrefix = trimmed.replace(/^\/public\/assets\//, '/assets/');
+
+  // Repair stale Vite-hashed asset URLs that may have been persisted across builds
+  if (/workout_reformer_blog_1795354781369/i.test(withoutPublicPrefix)) {
+    return workoutBlogImg;
+  }
+  if (/peace_breath_blog_1795354780936/i.test(withoutPublicPrefix)) {
+    return peaceBlogImg;
+  }
+  if (/love_connection_blog_1795354781077/i.test(withoutPublicPrefix)) {
+    return loveBlogImg;
+  }
+  if (
+    /ultra_arch_scrapers_1797255460414/i.test(withoutPublicPrefix) ||
+    withoutPublicPrefix === '/assets/aistudio/ultra_scraper_arch.png'
+  ) {
+    return ARCH_SCRAPER_SCREENSHOT_URL;
+  }
+  if (withoutPublicPrefix === '/assets/aistudio/ultra_scraper_solid.png') {
+    return '/assets/aistudio/image_6d43b2f9.png';
+  }
+
+  return withoutPublicPrefix;
+}
 
 export const DEFAULT_SECTION_COPY: SectionCopyConfig = {
   qualifierKicker: 'Targeted Assessment',
@@ -522,7 +557,7 @@ Between afternoon sessions, a char-toasted wrap packed with crispy spiced chicke
       id: 9,
       title: 'ULTRA U-Curve Arch Tongue Scraper',
       price: 28000,
-      image: ultraArchScrapersImg,
+      image: ARCH_SCRAPER_SCREENSHOT_URL,
       additionalImages: [],
       category: 'Oral Wellness',
       description:
@@ -571,20 +606,25 @@ export function migrateUltraProducts(products: UltraProduct[] | undefined | null
   }
 
   return activeProducts.map((p) => {
-    const cleanExtras = (p.additionalImages || []).filter(
-      (img) => !img.includes('image_8f6de05c.png') && !img.includes('3_8ce33e94.png')
-    );
+    const cleanExtras = (p.additionalImages || [])
+      .filter((img) => !img.includes('image_8f6de05c.png') && !img.includes('3_8ce33e94.png'))
+      .map((img) => normalizeStudioMediaPath(img))
+      .filter(Boolean);
     const normalizedPrice = normalizeUltraProductPrice(p.price);
     const nextTitle =
       p.title === 'ULTRA Stainless Tongue Scraper' && p.id === 7
         ? DEFAULT_STUDIO_FORMAT.ultraProducts[0].title
         : p.title;
+    const rawImg = normalizeStudioMediaPath(p.image);
     const nextImage =
-      p.id === 8 && (!p.image?.trim() || p.image === '/assets/aistudio/ultra_scraper_solid.png')
+      p.id === 8 && (!rawImg || rawImg === '/assets/aistudio/ultra_scraper_solid.png')
         ? '/assets/aistudio/image_6d43b2f9.png'
-        : p.id === 9 && (!p.image?.trim() || p.image === '/assets/aistudio/ultra_scraper_arch.png')
-        ? ultraArchScrapersImg
-        : p.image;
+        : p.id === 9 &&
+          (!rawImg ||
+            rawImg === '/assets/aistudio/ultra_scraper_arch.png' ||
+            rawImg.includes('ultra_arch_scrapers'))
+        ? ARCH_SCRAPER_SCREENSHOT_URL
+        : rawImg;
     return {
       ...p,
       title: nextTitle,
@@ -659,7 +699,17 @@ export function migrateLegacyBlogPosts(posts: BlogPost[] | undefined | null): Bl
       };
     }
 
-    return nextPost;
+    return {
+      ...nextPost,
+      image: normalizeStudioMediaPath(nextPost.image),
+      ...(Array.isArray(nextPost.additionalImages)
+        ? {
+            additionalImages: nextPost.additionalImages
+              .map((img) => normalizeStudioMediaPath(img))
+              .filter(Boolean),
+          }
+        : {}),
+    };
   });
 }
 
@@ -680,24 +730,29 @@ export function migrateLegacyGalleryItems(
 
   return items.map((item) => {
     const replacement = slotReplacements[item.id];
-    if (!replacement) return item;
-    const img = item.image || '';
+    const normalizedImg = normalizeStudioMediaPath(item.image);
+    if (!replacement) {
+      return normalizedImg !== item.image ? { ...item, image: normalizedImg } : item;
+    }
     const isLegacyDefault =
-      !img.trim() ||
-      img === REFERENCE_IMAGE_PATH ||
-      img.includes('LANDING_PAGE_IDEA') ||
-      img === BG_IMAGE_URL ||
-      img.includes('images.higgs.ai') ||
-      (item.id === 6 && img.includes('1_9a57f70a.png'));
+      !normalizedImg ||
+      normalizedImg === REFERENCE_IMAGE_PATH ||
+      normalizedImg.includes('LANDING_PAGE_IDEA') ||
+      normalizedImg === BG_IMAGE_URL ||
+      normalizedImg.includes('images.higgs.ai') ||
+      (item.id === 6 && normalizedImg.includes('1_9a57f70a.png'));
 
-    if (item.id === 3 && img.includes('7_99768df9.png') && item.imageStyle?.scale === 118) {
+    if (item.id === 3 && normalizedImg.includes('7_99768df9.png') && item.imageStyle?.scale === 118) {
       return {
         ...item,
+        image: normalizedImg,
         imageStyle: undefined,
       };
     }
 
-    if (!isLegacyDefault) return item;
+    if (!isLegacyDefault) {
+      return normalizedImg !== item.image ? { ...item, image: normalizedImg } : item;
+    }
     return {
       ...item,
       image: replacement.image,
@@ -709,17 +764,18 @@ export function migrateLegacyGalleryItems(
 export function migrateHeroConfig(
   hero: Partial<HeroConfig> | undefined | null
 ): HeroConfig {
-  const rawBg = hero?.bgImage?.trim() || '';
+  const rawBg = normalizeStudioMediaPath(hero?.bgImage);
   const shouldReplaceBg =
     !rawBg || rawBg === BG_IMAGE_URL || rawBg.includes('images.higgs.ai');
 
-  const rawPortrait = hero?.portraitImage?.trim() || '';
+  const rawPortrait = normalizeStudioMediaPath(hero?.portraitImage);
   const shouldClearPortrait =
     rawPortrait.includes('Screenshot_2026-11-25_at_01.18.48_b4a6afd0.png');
 
   const merged: HeroConfig = {
     ...DEFAULT_STUDIO_FORMAT.heroConfig,
     ...(hero || {}),
+    logoImage: normalizeStudioMediaPath(hero?.logoImage),
     bgImage: shouldReplaceBg ? HERO_IMAGE_URL : rawBg,
     portraitImage: shouldClearPortrait ? '' : rawPortrait,
   };

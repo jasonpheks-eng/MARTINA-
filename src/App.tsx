@@ -740,32 +740,50 @@ export default function App() {
       rawGalleryItemsRef.current = galleryRes.persistedItems;
       rawProductsRef.current = productsRes.persistedProducts;
 
-      // Update active React state & localStorage cache after confirmed Firestore write
-      setHeroConfig(draftHeroConfig);
+      const resolvedSavedHero = resolveHeroMediaFromMap(configRes.persistedHeroConfig, studioMediaMapRef.current);
+      const resolvedSavedBlog = resolveBlogMediaFromMap(blogRes.persistedPosts, studioMediaMapRef.current);
+      const resolvedSavedGallery = resolveGalleryMediaFromMap(galleryRes.persistedItems, studioMediaMapRef.current);
+      const resolvedSavedProducts = resolveProductsMediaFromMap(productsRes.persistedProducts, studioMediaMapRef.current);
+
+      // Update active React state, drafts & localStorage cache after confirmed Firestore write
+      setDraftHeroConfig(resolvedSavedHero);
+      setDraftBlogPosts(resolvedSavedBlog);
+      setDraftGalleryItems(resolvedSavedGallery);
+      setDraftUltraProducts(resolvedSavedProducts);
+
+      setHeroConfig(resolvedSavedHero);
       setSectionCopy(draftSectionCopy);
       setQualifierBullets(draftQualifierBullets);
       setThemeColors(draftThemeColors);
-      setBlogPosts(draftBlogPosts);
-      setGalleryItems(draftGalleryItems);
-      setUltraProducts(draftUltraProducts);
+      setBlogPosts(resolvedSavedBlog);
+      setGalleryItems(resolvedSavedGallery);
+      setUltraProducts(resolvedSavedProducts);
       setGalleryFilter(draftGalleryFilter);
       setTextAnimStyle(draftTextAnimStyle);
 
       writeStoredFormat({
-        heroConfig: draftHeroConfig,
+        heroConfig: resolvedSavedHero,
         sectionCopy: draftSectionCopy,
         qualifierBullets: draftQualifierBullets,
         themeColors: draftThemeColors,
         galleryFilter: draftGalleryFilter,
         textAnimStyle: draftTextAnimStyle,
-        galleryItems: draftGalleryItems,
-        blogPosts: draftBlogPosts,
-        ultraProducts: draftUltraProducts,
+        galleryItems: resolvedSavedGallery,
+        blogPosts: resolvedSavedBlog,
+        ultraProducts: resolvedSavedProducts,
       });
 
+      const uploadedCount =
+        Object.keys(configRes.writtenMediaSlots).length +
+        Object.keys(blogRes.writtenMediaSlots).length +
+        Object.keys(galleryRes.writtenMediaSlots).length +
+        Object.keys(productsRes.writtenMediaSlots).length;
+
       const message = specificTabName
-        ? `Saved & synced ${specificTabName} to Firestore!`
-        : 'All Admin Studio changes saved & synced to Firestore!';
+        ? `Saved & synced ${specificTabName} (${uploadedCount} new images stored in Firebase)!`
+        : uploadedCount > 0
+        ? `Saved to Firebase & stored ${uploadedCount} images in cloud media!`
+        : 'All Admin Studio changes & images synced to Firebase!';
       showToast('success', message);
       setAuthErrorDetail(null);
       return true;
@@ -803,8 +821,8 @@ export default function App() {
   }, [isDrawerOpen, isBookingOpen, isAdminOpen, isPasswordModalOpen, bgRemoverTarget, selectedNode, selectedPost, selectedProduct]);
 
   useEffect(() => {
-    document.title = 'ULTRA — Hot Core Pilates';
-  }, []);
+    document.title = heroConfig.logoText?.trim() || 'ULTRA';
+  }, [heroConfig.logoText]);
 
   useEffect(() => {
     if (!isAdminOpen && !isPasswordModalOpen) {
@@ -1198,15 +1216,15 @@ export default function App() {
               </div>
             </div>
 
-            <div className="text-xs text-cream/40 font-hn">ULTRA — Hot Core Pilates</div>
+            <div className="text-xs text-cream/40 font-hn">{heroConfig.logoText?.trim() || 'ULTRA'}</div>
           </div>
         </div>
       </section>
 
       {/* ========================================================================= */}
-      {/* SECTION 2: HOT CORE PILATES EDITORIAL LANDING PAGE                        */}
+      {/* SECTION 2: ULTRA EDITORIAL LANDING PAGE                                  */}
       {/* ========================================================================= */}
-      <div id="hot-core-pilates" className="relative w-full" style={{ backgroundColor: themeColors.wine, color: themeColors.cream }}>
+      <div id="ultra-studio" className="relative w-full" style={{ backgroundColor: themeColors.wine, color: themeColors.cream }}>
         {/* EMBEDDED SECTION: WELLNESS JOURNEY — ANIMATED ICONS */}
         <section
           id="transformations"
@@ -3217,6 +3235,15 @@ export default function App() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={isSavingCloud}
+                        onClick={() => void handleSaveAndApply('all images')}
+                        className="px-3.5 py-2 rounded-xl bg-emerald-400/20 hover:bg-emerald-400/30 border border-emerald-300/30 text-emerald-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      >
+                        <Cloud size={13} />
+                        <span>{isSavingCloud ? 'Saving Images...' : 'Save All Images to Firebase'}</span>
+                      </button>
                       {adminUser && isAdminVerified ? (
                         <button
                           type="button"

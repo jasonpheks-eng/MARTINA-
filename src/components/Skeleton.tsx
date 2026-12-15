@@ -20,6 +20,7 @@ interface SkeletonImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
   wrapperClassName?: string;
   skeletonClassName?: string;
   skeletonStyle?: React.CSSProperties;
+  fallbackSrc?: string;
   onImageError?: () => void;
 }
 
@@ -31,6 +32,7 @@ export function SkeletonImage({
   wrapperClassName = 'relative w-full h-full overflow-hidden',
   skeletonClassName = '',
   skeletonStyle,
+  fallbackSrc,
   onImageError,
   onLoad,
   onError,
@@ -38,44 +40,62 @@ export function SkeletonImage({
 }: SkeletonImageProps) {
   const imgRef = useRef<HTMLImageElement | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [failedPrimary, setFailedPrimary] = useState(false);
+
+  const sanitizedSrc =
+    typeof src === 'string' && !src.startsWith('__studioMedia__:')
+      ? src
+      : fallbackSrc || undefined;
+
+  const activeSrc =
+    failedPrimary && fallbackSrc && fallbackSrc !== sanitizedSrc
+      ? fallbackSrc
+      : sanitizedSrc;
 
   useLayoutEffect(() => {
+    setFailedPrimary(false);
     const el = imgRef.current;
     if (el && el.complete && el.naturalWidth > 0) {
       setLoaded(true);
     } else {
       setLoaded(false);
     }
-  }, [src]);
+  }, [src, fallbackSrc]);
 
   return (
     <div className={wrapperClassName}>
-      {!loaded && (
+      {(!loaded || !activeSrc) && (
         <div
           aria-hidden="true"
           className={`absolute inset-0 z-0 skeleton-shimmer bg-white/[0.06] ${skeletonClassName}`}
           style={skeletonStyle}
         />
       )}
-      <img
-        ref={imgRef}
-        src={src}
-        alt={alt}
-        onLoad={(e) => {
-          setLoaded(true);
-          onLoad?.(e);
-        }}
-        onError={(e) => {
-          setLoaded(true);
-          onImageError?.();
-          onError?.(e);
-        }}
-        className={`${className} transition-opacity duration-150 ${
-          loaded ? 'opacity-100' : 'opacity-0'
-        }`}
-        style={style}
-        {...rest}
-      />
+      {activeSrc && (
+        <img
+          ref={imgRef}
+          src={activeSrc}
+          alt={alt}
+          onLoad={(e) => {
+            setLoaded(true);
+            onLoad?.(e);
+          }}
+          onError={(e) => {
+            if (!failedPrimary && fallbackSrc && fallbackSrc !== activeSrc) {
+              setFailedPrimary(true);
+              return;
+            }
+            setLoaded(true);
+            onImageError?.();
+            onError?.(e);
+          }}
+          className={`${className} transition-opacity duration-150 ${
+            loaded ? 'opacity-100' : 'opacity-0'
+          }`}
+          style={style}
+          {...rest}
+        />
+      )}
     </div>
   );
 }
